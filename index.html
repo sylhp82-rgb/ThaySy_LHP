@@ -72,6 +72,38 @@
     .math-content p:last-child { margin-bottom: 0; }
     .math-content ul { list-style-type: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
     .math-content ol { list-style-type: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+
+    /* Bảng Biến Thiên (tkz-tab) chuẩn SGK Toán VN */
+    .bbt-table {
+      border-collapse: collapse;
+      margin: 0.75rem auto;
+      background: #ffffff;
+      font-size: 0.92rem;
+    }
+    .bbt-table th, .bbt-table td {
+      border: 1.5px solid #334155;
+      padding: 0.35rem 0.5rem;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .bbt-double-bar {
+      display: inline-block;
+      width: 5px;
+      height: 100%;
+      min-height: 28px;
+      border-left: 1.5px solid #334155;
+      border-right: 1.5px solid #334155;
+      vertical-align: middle;
+    }
+    .bbt-hatched {
+      background: repeating-linear-gradient(
+        -45deg,
+        #f8fafc,
+        #f8fafc 4px,
+        #94a3b8 4px,
+        #94a3b8 5.5px
+      );
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900">
@@ -103,9 +135,18 @@
         part3Score: 0.5,
         createdAt: '2025-03-01',
         images: {},
-        latex: `% Đề minh họa Toán 12 - Cấu trúc 2025
+        tikzAssets: {},
+        latex: `% Đề minh họa Toán 12 - Cấu trúc 2025 (Có sẵn Bảng biến thiên tkz-tab & Hình vẽ TikZ)
 \\begin{ex}
-Cho hàm số $y = x^3 - 3x^2 + 2$. Giá trị cực tiểu của hàm số đã cho bằng
+Cho hàm số $y = x^3 - 3x^2 + 2$ có bảng biến thiên như sau:
+\\begin{center}
+\\begin{tikzpicture}
+\\tkzTabInit[lgt=1.2,espcl=2.2]{$x$/0.8,$y'$/0.8,$y$/2.2}{$-\\infty$,$0$,$2$,$+\\infty$}
+\\tkzTabLine{,+,0,-,0,+,}
+\\tkzTabVar{-/$-\\infty$,+/$2$,-/$-2$,+/$+\\infty$}
+\\end{tikzpicture}
+\\end{center}
+Giá trị cực tiểu của hàm số đã cho bằng
 \\choice
 {$2$}
 {\\True $-2$}
@@ -113,16 +154,24 @@ Cho hàm số $y = x^3 - 3x^2 + 2$. Giá trị cực tiểu của hàm số đã
 {$4$}
 \\loigiai{
 Ta có $y' = 3x^2 - 6x$. Giải phương trình $y' = 0 \\Leftrightarrow \\hoac{x &= 0 \\\\ x &= 2.}$
-\\begin{itemize}
-\\item Tại $x = 0$, ta có $y''(0) = -6 < 0$ nên $x = 0$ là điểm cực đại.
-\\item Tại $x = 2$, ta có $y''(2) = 6 > 0$ nên $x = 2$ là điểm cực tiểu.
-\\end{itemize}
-Vậy giá trị cực tiểu của hàm số là $y_{\\text{CT}} = y(2) = 2^3 - 3\\cdot 2^2 + 2 = -2$.
+Dựa vào bảng biến thiên, giá trị cực tiểu của hàm số là $y_{\\text{CT}} = y(2) = -2$.
 }
 \\end{ex}
 
 \\begin{ex}
-Giá trị của tích phân $I = \\displaystyle\\int_0^1 (3x^2 + 2x)\\,\\mathrm{d}x$ bằng
+Cho hình phẳng $(H)$ giới hạn bởi đồ thị hàm số $y = 3x^2 + 2x$, trục hoành và hai đường thẳng $x = 0$, $x = 1$ (như hình vẽ minh họa).
+\\begin{center}
+\\begin{tikzpicture}[scale=1.1, >=stealth]
+  \\fill[blue!18] plot[domain=0:1, samples=40] (\\x, {0.45*(3*\\x*\\x + 2*\\x)}) -- (1,0) -- (0,0) -- cycle;
+  \\draw[->] (-0.4,0) -- (2.0,0) node[below] {$x$};
+  \\draw[->] (0,-0.3) -- (0,2.7) node[left] {$y$};
+  \\draw[blue!75!black, very thick, domain=-0.2:1.15, samples=50] plot (\\x, {0.45*(3*\\x*\\x + 2*\\x)});
+  \\draw[dashed, gray] (1,0) node[below, black] {$1$} -- (1,2.25);
+  \\node[below left] at (0,0) {$O$};
+  \\node[blue!80!black] at (0.65,0.45) {$(H)$};
+\\end{tikzpicture}
+\\end{center}
+Diện tích hình phẳng $(H)$ bằng giá trị tích phân $I = \\displaystyle\\int_0^1 (3x^2 + 2x)\\,\\mathrm{d}x$ và bằng
 \\choice
 {$1$}
 {\\True $2$}
@@ -248,6 +297,7 @@ $$V = \\frac{1}{3} S_{ABCD} \\cdot SA = \\frac{1}{3} \\cdot 4 \\cdot 3 = 4.$$
         part3Score: 0.5,
         createdAt: '2025-03-02',
         images: {},
+        tikzAssets: {},
         latex: `% Đề ôn tập Toán 11 - Lũy thừa, Mũ và Logarit
 \\begin{ex}
 Với số thực dương $a$, biểu thức $P = a^{\\frac{1}{3}} \\cdot \\sqrt{a}$ bằng
@@ -357,7 +407,437 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
     ];
 
     /* ============================================================================
-       2. ROBUST BRACE-BALANCED ex_test LATEX PARSER
+       2. MULTI-TIER TIKZ ENGINE (CACHED SVG -> NATIVE TKZ-TAB -> TIKZJAX IFRAME)
+       ============================================================================ */
+    const TikzEngine = {
+      liveSvgCache: {},
+      rawCodeMap: {},
+      frameCounter: 0,
+
+      getId(code) {
+        const normalized = String(code || '').replace(/\s+/g, ' ').trim();
+        let h = 2166136261;
+        for (let i = 0; i < normalized.length; i++) {
+          h ^= normalized.charCodeAt(i);
+          h = Math.imul(h, 16777619);
+        }
+        return 'tikz_' + (h >>> 0).toString(16).padStart(8, '0');
+      },
+
+      isTkzTab(code) {
+        return /\\tkzTabInit\b/.test(code);
+      },
+
+      hasUnsupportedPackage(code) {
+        return /\\begin\{axis\}|\\tkzDefPoint|\\tkzDraw|\\tdplotsetmaincoords|\\usetikzlibrary\{[^}]*3d/i.test(code);
+      },
+
+      splitTopLevelCommas(str) {
+        const items = [];
+        let cur = '';
+        let depth = 0;
+        let inMath = false;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str[i];
+          const esc = i > 0 && str[i - 1] === '\\' && (i < 2 || str[i - 2] !== '\\');
+          if (!esc) {
+            if (ch === '{') depth++;
+            else if (ch === '}' && depth > 0) depth--;
+            else if (ch === '$') inMath = !inMath;
+          }
+          if (ch === ',' && depth === 0 && !inMath) {
+            items.push(cur.trim());
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        items.push(cur.trim());
+        return items;
+      },
+
+      parseTkzTab(code) {
+        try {
+          const initIdx = code.indexOf('\\tkzTabInit');
+          if (initIdx === -1) return null;
+          let cursor = LatexParser.skipOptionalBracket(code, initIdx + '\\tkzTabInit'.length);
+          const rowsArg = LatexParser.extractBalancedBraces(code, cursor);
+          if (!rowsArg) return null;
+          const xArg = LatexParser.extractBalancedBraces(code, rowsArg.end);
+          if (!xArg) return null;
+
+          const rowDefs = this.splitTopLevelCommas(rowsArg.content).filter(Boolean).map(item => {
+            const slashIdx = item.lastIndexOf('/');
+            return {
+              label: (slashIdx !== -1 ? item.slice(0, slashIdx) : item).trim(),
+              height: slashIdx !== -1 ? parseFloat(item.slice(slashIdx + 1)) || 1 : 1
+            };
+          });
+          const xVals = this.splitTopLevelCommas(xArg.content).filter(Boolean);
+          if (xVals.length < 2) return null;
+
+          // Extract all \tkzTabLine and \tkzTabVar in order
+          const cmds = [];
+          const cmdRe = /\\(tkzTabLine|tkzTabVar)\b/g;
+          let m;
+          while ((m = cmdRe.exec(code)) !== null) {
+            const cStart = LatexParser.skipOptionalBracket(code, m.index + m[0].length);
+            const cArg = LatexParser.extractBalancedBraces(code, cStart);
+            if (cArg) {
+              cmds.push({ type: m[1], content: cArg.content });
+            }
+          }
+
+          return { rowDefs, xVals, cmds };
+        } catch (e) {
+          console.warn('tkz-tab parse error:', e);
+          return null;
+        }
+      },
+
+      renderTkzTabHtml(code) {
+        const parsed = this.parseTkzTab(code);
+        if (!parsed) return null;
+        const { rowDefs, xVals, cmds } = parsed;
+        const n = xVals.length;
+        const totalCols = 2 * n - 1;
+
+        let html = `<div class="overflow-x-auto my-2"><table class="bbt-table">`;
+
+        // Row 0: x values
+        const xLabel = rowDefs[0] ? rowDefs[0].label : '$x$';
+        html += `<tr><th class="bg-slate-50 font-semibold min-w-[52px]">${xLabel}</th>`;
+        for (let c = 0; c < totalCols; c++) {
+          if (c % 2 === 0) {
+            html += `<td class="border-x-0 font-medium px-2 whitespace-nowrap">${xVals[c / 2]}</td>`;
+          } else {
+            html += `<td class="border-x-0 min-w-[46px]"></td>`;
+          }
+        }
+        html += `</tr>`;
+
+        // Subsequent rows
+        cmds.forEach((cmd, idx) => {
+          const rowDef = rowDefs[idx + 1] || { label: idx === 0 ? "$y'$" : '$y$', height: 1 };
+          if (cmd.type === 'tkzTabLine') {
+            const tokens = this.splitTopLevelCommas(cmd.content);
+            html += `<tr><th class="bg-slate-50 font-semibold">${rowDef.label}</th>`;
+            for (let c = 0; c < totalCols; c++) {
+              const tk = (tokens[c] || '').trim();
+              let cellHtml = '';
+              let extraClass = 'border-x-0';
+              if (tk === 'z' || tk === '0') cellHtml = '$0$';
+              else if (tk === '+') cellHtml = '$+$';
+              else if (tk === '-') cellHtml = '$-$';
+              else if (tk === 'd') cellHtml = '<span class="bbt-double-bar"></span>';
+              else if (tk === 't') cellHtml = '<span class="inline-block border-l border-dashed border-slate-500 h-7 align-middle"></span>';
+              else if (tk === 'h') extraClass += ' bbt-hatched';
+              else if (tk) cellHtml = tk;
+              html += `<td class="${extraClass} h-9">${cellHtml}</td>`;
+            }
+            html += `</tr>`;
+          } else if (cmd.type === 'tkzTabVar') {
+            const rawTokens = this.splitTopLevelCommas(cmd.content);
+            const nodes = [];
+            for (let i = 0; i < n; i++) {
+              const tk = (rawTokens[i] || '').trim();
+              nodes.push(this.parseVarToken(tk));
+            }
+            const colWidth = 100 / n;
+            const svgW = Math.max(n * 110, 320);
+            const svgH = 112;
+            const yPos = { top: 22, mid: 56, bot: 90 };
+
+            // Build SVG arrows between consecutive non-R nodes
+            let svgPaths = `
+              <defs>
+                <marker id="bbt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#1e293b" />
+                </marker>
+              </defs>
+            `;
+
+            const activeIndices = [];
+            for (let i = 0; i < n; i++) {
+              if (nodes[i].kind !== 'R') activeIndices.push(i);
+            }
+
+            for (let k = 0; k < activeIndices.length - 1; k++) {
+              const i1 = activeIndices[k];
+              const i2 = activeIndices[k + 1];
+              const n1 = nodes[i1];
+              const n2 = nodes[i2];
+              if (n1.rightPos && n2.leftPos) {
+                const x1 = ((i1 + 0.5) / n) * svgW + (n1.hasDoubleBar ? 18 : 22);
+                const x2 = ((i2 + 0.5) / n) * svgW - (n2.hasDoubleBar ? 18 : 22);
+                const y1 = yPos[n1.rightPos];
+                const y2 = yPos[n2.leftPos];
+                if (x2 > x1 + 6) {
+                  svgPaths += `<line x1="${x1.toFixed(1)}" y1="${y1}" x2="${x2.toFixed(1)}" y2="${y2}" stroke="#1e293b" stroke-width="1.6" marker-end="url(#bbt-arrow)" />`;
+                }
+              }
+            }
+
+            // Build positioned labels & double bars
+            let overlays = '';
+            for (let i = 0; i < n; i++) {
+              const nd = nodes[i];
+              const leftPct = (i + 0.5) * colWidth;
+              if (nd.hasDoubleBar) {
+                overlays += `<div style="position:absolute;left:${leftPct}%;top:0;bottom:0;transform:translateX(-50%);width:5px;border-left:1.5px solid #334155;border-right:1.5px solid #334155;background:#fff;"></div>`;
+              }
+              if (nd.kind === 'split') {
+                if (nd.leftVal) {
+                  const topPx = nd.leftPos === 'top' ? 6 : (nd.leftPos === 'bot' ? 76 : 42);
+                  overlays += `<div style="position:absolute;left:calc(${leftPct}% - 10px);top:${topPx}px;transform:translateX(-100%);" class="text-xs sm:text-sm whitespace-nowrap bg-white/85 px-1 rounded">${nd.leftVal}</div>`;
+                }
+                if (nd.rightVal) {
+                  const topPx = nd.rightPos === 'top' ? 6 : (nd.rightPos === 'bot' ? 76 : 42);
+                  overlays += `<div style="position:absolute;left:calc(${leftPct}% + 10px);top:${topPx}px;" class="text-xs sm:text-sm whitespace-nowrap bg-white/85 px-1 rounded">${nd.rightVal}</div>`;
+                }
+              } else if (nd.val) {
+                const topPx = nd.leftPos === 'top' ? 6 : (nd.leftPos === 'bot' ? 76 : 42);
+                overlays += `<div style="position:absolute;left:${leftPct}%;top:${topPx}px;transform:translateX(-50%);" class="text-xs sm:text-sm whitespace-nowrap bg-white/85 px-1 rounded">${nd.val}</div>`;
+              }
+            }
+
+            html += `
+              <tr>
+                <th class="bg-slate-50 font-semibold">${rowDef.label}</th>
+                <td colspan="${totalCols}" class="p-0">
+                  <div class="relative w-full" style="min-width:${svgW}px;height:${svgH}px;">
+                    <svg viewBox="0 0 ${svgW} ${svgH}" preserveAspectRatio="none" class="w-full h-full block">${svgPaths}</svg>
+                    ${overlays}
+                  </div>
+                </td>
+              </tr>
+            `;
+          }
+        });
+
+        html += `</table></div>`;
+        return html;
+      },
+
+      parseVarToken(tk) {
+        if (!tk || /^R\b/i.test(tk)) {
+          return { kind: 'R', leftPos: null, rightPos: null, hasDoubleBar: false };
+        }
+        const parts = tk.split('/');
+        const prefix = (parts[0] || '').trim();
+        const v1 = (parts[1] || '').trim();
+        const v2 = (parts[2] || '').trim();
+
+        if (prefix.includes('D')) {
+          const mapP = (ch) => ch === '+' ? 'top' : (ch === '-' ? 'bot' : null);
+          const idxD = prefix.indexOf('D');
+          const before = prefix.slice(0, idxD).trim();
+          const after = prefix.slice(idxD + 1).trim();
+          const leftPos = mapP(before);
+          const rightPos = mapP(after);
+          return {
+            kind: 'split',
+            hasDoubleBar: true,
+            leftPos,
+            rightPos,
+            leftVal: before ? v1 : '',
+            rightVal: before ? v2 : v1
+          };
+        }
+
+        if (prefix.startsWith('+')) {
+          return { kind: 'single', leftPos: 'top', rightPos: 'top', val: v1, hasDoubleBar: false };
+        }
+        if (prefix.startsWith('-')) {
+          return { kind: 'single', leftPos: 'bot', rightPos: 'bot', val: v1, hasDoubleBar: false };
+        }
+        return { kind: 'single', leftPos: 'mid', rightPos: 'mid', val: v1 || tk, hasDoubleBar: false };
+      },
+
+      cleanForTikzJax(rawCode) {
+        let s = String(rawCode || '').trim();
+        s = s.replace(/>=\s*Stealth/g, '>=stealth');
+        s = s.replace(/\\usepackage(\[[^\]]*\])?\{[^}]*\}/g, '');
+        return s;
+      },
+
+      buildTikzJaxSrcdoc(frameId, tikzId, rawCode) {
+        const cleaned = this.cleanForTikzJax(rawCode);
+        const safeTikz = cleaned.replace(/<\/script/gi, '<\\/script');
+        return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<link rel="stylesheet" type="text/css" href="https://tikzjax.com/v1/fonts.css">
+<script src="https://tikzjax.com/v1/tikzjax.js"><\/script>
+<style>
+  html, body { margin: 0; padding: 6px; background: transparent; display: flex; justify-content: center; align-items: center; overflow: hidden; }
+  svg { max-width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<script type="text/tikz">
+${safeTikz}
+<\/script>
+<script>
+(function() {
+  var sent = false;
+  function notifySvg(svg) {
+    if (sent || !svg) return;
+    sent = true;
+    var rect = svg.getBoundingClientRect();
+    var h = Math.ceil(Math.max(rect.height, 80) + 20);
+    window.parent.postMessage({
+      type: 'TIKZ_RENDERED',
+      frameId: ${JSON.stringify(frameId)},
+      tikzId: ${JSON.stringify(tikzId)},
+      height: h,
+      svgHtml: svg.outerHTML
+    }, '*');
+  }
+  var obs = new MutationObserver(function() {
+    var svg = document.querySelector('svg');
+    if (svg) { obs.disconnect(); setTimeout(function(){ notifySvg(svg); }, 120); }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+  setTimeout(function() {
+    if (!sent) {
+      var svg = document.querySelector('svg');
+      if (svg) notifySvg(svg);
+      else window.parent.postMessage({ type: 'TIKZ_TIMEOUT', frameId: ${JSON.stringify(frameId)}, tikzId: ${JSON.stringify(tikzId)} }, '*');
+    }
+  }, 18000);
+})();
+<\/script>
+</body>
+</html>`;
+      },
+
+      renderTeacherToolbar(tikzId, hasSavedAsset) {
+        const hasLiveSvg = !!this.liveSvgCache[tikzId];
+        return `
+          <div class="mt-2 pt-2 border-t border-slate-200 flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button type="button" id="freeze-btn-${tikzId}" onclick="freezeTikzSvg('${tikzId}')"
+              class="px-2.5 py-1 rounded-lg font-bold transition ${hasLiveSvg ? 'bg-emerald-600 hover:bg-emerald-700 text-white' : 'bg-slate-200 text-slate-400 cursor-not-allowed'}"
+              ${hasLiveSvg ? '' : 'disabled'}>
+              Lưu SVG tĩnh
+            </button>
+            <label class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 hover:border-blue-400 text-slate-700 font-semibold cursor-pointer">
+              <span>Tải ảnh PNG/SVG</span>
+              <input type="file" accept="image/*,.svg" class="hidden" onchange="uploadTikzAsset('${tikzId}', this.files[0])" />
+            </label>
+            <button type="button" onclick="pasteTikzImage('${tikzId}')" class="px-2.5 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold transition">
+              Dán ảnh (Ctrl+V)
+            </button>
+            <button type="button" onclick="openPasteSvgModal('${tikzId}')" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold transition">
+              Dán mã SVG
+            </button>
+            <button type="button" onclick="toggleTikzCodeView('${tikzId}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold transition">
+              Xem code TikZ
+            </button>
+            ${hasSavedAsset ? `
+              <button type="button" onclick="removeTikzAsset('${tikzId}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition">
+                Xóa ảnh đã lưu
+              </button>
+            ` : ''}
+          </div>
+          <pre id="code-view-${tikzId}" class="hidden mt-2 p-2.5 rounded-lg bg-slate-900 text-slate-100 text-[11px] font-mono overflow-x-auto text-left whitespace-pre-wrap">${escapeHtml(this.rawCodeMap[tikzId] || '')}</pre>
+        `;
+      },
+
+      renderBlock(tikzId, rawCode, options = {}) {
+        this.rawCodeMap[tikzId] = rawCode;
+        const assets = options.tikzAssets || {};
+        const isTeacher = !!options.isTeacherPreview;
+        const saved = assets[tikzId];
+
+        // TIER 1: Cached Static Asset (0ms instant)
+        if (saved) {
+          const inner = saved.trim().startsWith('<svg')
+            ? `<div class="inline-block max-w-full overflow-x-auto">${saved}</div>`
+            : `<img src="${saved}" alt="Hình vẽ TikZ" class="max-h-80 mx-auto rounded-lg border border-slate-200 shadow-sm" />`;
+          return `
+            <div class="my-3 p-3 rounded-xl bg-white border border-slate-200 text-center">
+              ${inner}
+              ${isTeacher ? this.renderTeacherToolbar(tikzId, true) : ''}
+            </div>
+          `;
+        }
+
+        // TIER 2: Native tkz-tab Variation Table Renderer
+        if (this.isTkzTab(rawCode)) {
+          const bbtHtml = this.renderTkzTabHtml(rawCode);
+          if (bbtHtml) {
+            return `
+              <div class="my-3 p-3 rounded-xl bg-white border border-slate-200">
+                ${bbtHtml}
+                ${isTeacher ? this.renderTeacherToolbar(tikzId, false) : ''}
+              </div>
+            `;
+          }
+        }
+
+        // TIER 3: Isolated TikZJax iframe
+        const frameId = `tikz-frame-${++this.frameCounter}-${tikzId}`;
+        const unsupported = this.hasUnsupportedPackage(rawCode);
+        const srcdoc = this.buildTikzJaxSrcdoc(frameId, tikzId, rawCode);
+
+        if (unsupported) {
+          return `
+            <div class="my-3 p-4 rounded-xl border border-amber-300 bg-amber-50/70 text-center">
+              <div class="text-xs text-amber-900 font-semibold mb-2">
+                Hình TikZ dùng gói mở rộng đặc thù (pgfplots / tkz-euclide / 3D). Thầy nên gắn ảnh PNG/SVG hoặc bấm thử biên dịch:
+              </div>
+              <div id="wrap-${frameId}">
+                <button type="button" onclick="forceLoadTikzFrame('${frameId}', '${tikzId}')" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                  Thử biên dịch TikZJax
+                </button>
+              </div>
+              ${isTeacher ? this.renderTeacherToolbar(tikzId, false) : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="my-3 p-3 rounded-xl bg-white border border-slate-200 text-center">
+            <div id="status-${frameId}" class="text-xs text-slate-500 py-2 flex items-center justify-center gap-2">
+              <span class="inline-block w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></span>
+              <span>Đang biên dịch hình vẽ TikZ...</span>
+            </div>
+            <iframe id="${frameId}" sandbox="allow-scripts" class="w-full border-0 overflow-hidden transition-all" style="height: 180px;" srcdoc="${escapeHtml(srcdoc)}"></iframe>
+            ${isTeacher ? this.renderTeacherToolbar(tikzId, false) : ''}
+          </div>
+        `;
+      }
+    };
+
+    // Listen for TikZJax iframe messages
+    window.addEventListener('message', (event) => {
+      const data = event.data;
+      if (!data || typeof data !== 'object') return;
+      if (data.type === 'TIKZ_RENDERED') {
+        const frame = document.getElementById(data.frameId);
+        const statusEl = document.getElementById('status-' + data.frameId);
+        if (frame && data.height) frame.style.height = data.height + 'px';
+        if (statusEl) statusEl.style.display = 'none';
+        if (data.tikzId && data.svgHtml) {
+          TikzEngine.liveSvgCache[data.tikzId] = data.svgHtml;
+          const freezeBtn = document.getElementById('freeze-btn-' + data.tikzId);
+          if (freezeBtn) {
+            freezeBtn.disabled = false;
+            freezeBtn.className = 'px-2.5 py-1 rounded-lg font-bold transition bg-emerald-600 hover:bg-emerald-700 text-white';
+          }
+        }
+      } else if (data.type === 'TIKZ_TIMEOUT') {
+        const statusEl = document.getElementById('status-' + data.frameId);
+        if (statusEl) {
+          statusEl.innerHTML = `<span class="text-amber-700 font-semibold">TikZJax biên dịch quá thời gian (18s). Giáo viên có thể dán ảnh (Ctrl+V) hoặc tải ảnh PNG/SVG thay thế.</span>`;
+        }
+      }
+    });
+
+    /* ============================================================================
+       2B. ROBUST BRACE-BALANCED ex_test LATEX PARSER
        ============================================================================ */
     const LatexParser = {
       stripComments(src) {
@@ -469,19 +949,15 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
             result += str.slice(pos, arg1.end);
             pos = arg1.end;
             continue;
-          }
-          result += str.slice(pos, found) + arg1.content + '\n\n' + arg2.content;
-          pos = arg2.end;
-        }
-        return result;
-      },
-
-      toHtml(rawLatex) {
+      toHtml(rawLatex, options = {}) {
         if (!rawLatex) return '';
         let text = this.unwrapImmini(rawLatex.trim());
 
-        text = text.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g, () => {
-          return '___TIKZ_PLACEHOLDER___';
+        const tikzBlocks = [];
+        text = text.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g, (match) => {
+          const idx = tikzBlocks.length;
+          tikzBlocks.push(match);
+          return `___TIKZ_BLOCK_${idx}___`;
         });
 
         text = this.replaceCommand1(text, 'includegraphics', (url) => {
@@ -489,7 +965,7 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
           if (/^https?:\/\//i.test(cleanUrl) || /^data:image\//i.test(cleanUrl)) {
             return `___IMG_TAG_${encodeURIComponent(cleanUrl)}___`;
           }
-          return '___TIKZ_PLACEHOLDER___';
+          return '___MISSING_IMG___';
         });
 
         const mathRegex = /(\$\$[\s\S]*?\$\$|\\\[[\s\S]*?\\\]|\\begin\{(?:align\*?|aligned|eqnarray\*?|gather\*?|equation\*?|array|cases|matrix|pmatrix|bmatrix)\}[\s\S]*?\\end\{(?:align\*?|aligned|eqnarray\*?|gather\*?|equation\*?|array|cases|matrix|pmatrix|bmatrix)\}|\\\([\s\S]*?\\\)|\$(?:\\.|[^$\\])+\$)/g;
@@ -522,10 +998,14 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
         }).join('');
 
         return processed
-          .replace(/___TIKZ_PLACEHOLDER___/g, `
-            <div class="my-3 p-4 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/70 text-amber-800 text-sm flex items-center gap-3">
-              <svg class="w-5 h-5 shrink-0 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-              <span><strong>Hình vẽ TikZ:</strong> Trình duyệt không tự vẽ TikZ. Giáo viên có thể gắn ảnh PNG/SVG thay thế trong mục <em>Quản lý & Nhập LaTeX</em>.</span>
+          .replace(/___TIKZ_BLOCK_(\d+)___/g, (_, idxStr) => {
+            const rawCode = tikzBlocks[Number(idxStr)] || '';
+            const tikzId = TikzEngine.getId(rawCode);
+            return TikzEngine.renderBlock(tikzId, rawCode, options);
+          })
+          .replace(/___MISSING_IMG___/g, `
+            <div class="my-3 p-3 rounded-xl border border-dashed border-amber-300 bg-amber-50/70 text-amber-800 text-xs">
+              <strong>Ảnh cục bộ:</strong> Vui lòng gắn ảnh trực tiếp trong mục <em>Quản lý & Nhập LaTeX</em>.
             </div>
           `)
           .replace(/___IMG_TAG_([^_]+)___/g, (_, encodedUrl) => {
@@ -852,6 +1332,7 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
         part3Score: 0.5,
         latex: '',
         images: {},
+        tikzAssets: {},
         previewQuestions: null
       },
       settingsForm: {
@@ -1109,24 +1590,17 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
       const rawMax = +(p1Max + p2Max + p3Max).toFixed(2);
       const scaled10 = rawMax > 0 ? +((rawTotal / rawMax) * 10).toFixed(2) : 0;
 
-      State.gradeResult = {
-        rawTotal, rawMax, scaled10,
-        p1: { score: +p1Score.toFixed(2), max: +p1Max.toFixed(2), correct: p1Correct, total: p1Total },
-        p2: { score: +p2Score.toFixed(2), max: +p2Max.toFixed(2), correct: p2FullCorrect, total: p2Total },
-        p3: { score: +p3Score.toFixed(2), max: +p3Max.toFixed(2), correct: p3Correct, total: p3Total },
-        perQuestion
-      };
-      State.studentView = 'review';
-      renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      showToast(`Đã chấm bài xong! Điểm của bạn: ${scaled10} / 10`, 'success');
-    }
-
-    /* ============================================================================
-       6. TEACHER MODE ACTIONS & STANDALONE GITHUB PAGES EXPORT
-       ============================================================================ */
-    const SAMPLE_LATEX_SNIPPET = `% Mẫu cú pháp ex_test chuẩn 3 phần
+    const SAMPLE_LATEX_SNIPPET = `% Mẫu cú pháp ex_test chuẩn 3 phần (có sẵn Hình vẽ TikZ & Bảng biến thiên tkz-tab)
 \\begin{ex}
+Cho parabol $(P): y = x^2$ như hình vẽ.
+\\begin{center}
+\\begin{tikzpicture}[scale=0.9, >=stealth]
+  \\draw[->] (-1.8,0) -- (1.8,0) node[below] {$x$};
+  \\draw[->] (0,-0.4) -- (0,2.6) node[left] {$y$};
+  \\draw[blue!75!black, very thick, domain=-1.45:1.45, samples=40] plot (\\x, {\\x*\\x});
+  \\node[below left] at (0,0) {$O$};
+\\end{tikzpicture}
+\\end{center}
 Đạo hàm của hàm số $y = x^3 - 3x + 1$ là
 \\choice
 {\\True $y' = 3x^2 - 3$}
@@ -1139,7 +1613,15 @@ Ta có $y' = (x^3)' - (3x)' + (1)' = 3x^2 - 3$.
 \\end{ex}
 
 \\begin{ex}
-Cho hàm số $f(x) = x^2 - 4x + 3$. Xét tính đúng sai của các khẳng định sau:
+Cho hàm số $f(x) = x^2 - 4x + 3$ có bảng biến thiên:
+\\begin{center}
+\\begin{tikzpicture}
+\\tkzTabInit[lgt=1.2,espcl=2.5]{$x$/0.8,$f'(x)$/0.8,$f(x)$/2.0}{$-\\infty$,$2$,$+\\infty$}
+\\tkzTabLine{,-,0,+,}
+\\tkzTabVar{+/$+\\infty$,-/$-1$,+/$+\\infty$}
+\\end{tikzpicture}
+\\end{center}
+Xét tính đúng sai của các khẳng định sau:
 \\choiceTF
 {\\True $f(0) = 3$.}
 {\\True Phương trình $f(x) = 0$ có hai nghiệm phân biệt.}
@@ -1409,6 +1891,7 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
       const isFlagged = !!State.flags[q.uid];
       const qGrade = isReview && State.gradeResult ? State.gradeResult.perQuestion[q.uid] : null;
       const customImg = State.activeExam.images && State.activeExam.images[q.uid];
+      const renderOpts = { tikzAssets: State.activeExam.tikzAssets || {}, isTeacherPreview: false };
       const labels = ['A', 'B', 'C', 'D'];
       const tfLabels = ['a', 'b', 'c', 'd'];
 
@@ -1450,7 +1933,7 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
               return `
                 <button type="button" ${isReview ? 'disabled' : `onclick="setMcqAnswer('${q.uid}', ${idx})"`} class="text-left p-3.5 rounded-xl border-2 transition flex items-start gap-3 ${cardClass}">
                   <span class="w-7 h-7 rounded-lg font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${badgeClass}">${labels[idx]}</span>
-                  <div class="math-content text-sm text-slate-800 leading-relaxed flex-1">${LatexParser.toHtml(opt)}</div>
+                  <div class="math-content text-sm text-slate-800 leading-relaxed flex-1">${LatexParser.toHtml(opt, renderOpts)}</div>
                 </button>
               `;
             }).join('')}
@@ -1474,7 +1957,7 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
                     <div class="col-span-8 sm:col-span-9 flex items-start gap-2.5">
                       <span class="font-bold text-blue-700 text-sm">${tfLabels[idx]})</span>
                       <div class="math-content text-sm text-slate-800 leading-relaxed flex-1">
-                        ${LatexParser.toHtml(st.text)}
+                        ${LatexParser.toHtml(st.text, renderOpts)}
                         ${isReview ? `<span class="inline-block ml-2 text-xs font-bold ${st.isTrue ? 'text-emerald-700' : 'text-rose-700'}">[Đáp án: ${st.isTrue ? 'Đúng' : 'Sai'}]</span>` : ''}
                       </div>
                     </div>
@@ -1521,8 +2004,30 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
           ${showSol ? `
             <div id="sol-${q.uid}" class="mt-3 p-4 rounded-xl bg-slate-50 border border-slate-200 math-content text-sm text-slate-800 leading-relaxed">
               <div class="text-xs font-bold uppercase tracking-wider text-blue-700 mb-2">Lời giải chi tiết</div>
-              ${LatexParser.toHtml(q.solution)}
+              ${LatexParser.toHtml(q.solution, renderOpts)}
             </div>
+          ` : ''}
+        </div>
+      ` : '';
+
+      return `
+        <article id="question-${globalIdx}" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm scroll-mt-24">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">Câu ${partLocalIdx + 1}</span>
+              ${statusBadge}
+            </div>
+            ${!isReview ? `
+              <button type="button" onclick="toggleFlag('${q.uid}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${isFlagged ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'text-slate-500 hover:bg-slate-100'}">
+                <svg class="w-4 h-4" fill="${isFlagged ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
+                <span class="hidden sm:inline">${isFlagged ? 'Đã đánh dấu' : 'Đánh dấu'}</span>
+              </button>
+            ` : ''}
+          </div>
+
+          <div class="math-content text-slate-900 text-[15px] leading-relaxed">
+            ${LatexParser.toHtml(q.stem, renderOpts)}
+          </div>
           ` : ''}
         </div>
       ` : '';
@@ -1905,7 +2410,7 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
                               ${imgData ? `<button type="button" onclick="removeQuestionImage('${q.uid}')" class="text-xs text-rose-600 font-semibold hover:underline">Xóa ảnh</button>` : ''}
                             </div>
                           </div>
-                          <div class="math-content text-sm text-slate-800">${LatexParser.toHtml(q.stem)}</div>
+                          <div class="math-content text-sm text-slate-800">${LatexParser.toHtml(q.stem, { tikzAssets: f.tikzAssets || {}, isTeacherPreview: true })}</div>
                           ${imgData ? `<img src="${imgData}" class="max-h-48 rounded-lg border border-slate-200" />` : ''}
                           ${q.type === 'mcq' ? `<div class="text-xs text-emerald-700 font-semibold">Đáp án đúng: ${['A', 'B', 'C', 'D'][q.correctIndex]}</div>` : ''}
                           ${q.type === 'tf' ? `<div class="text-xs text-emerald-700 font-semibold">Đáp án: ${q.statements.map((s, i) => `${['a','b','c','d'][i]}) ${s.isTrue ? 'Đ' : 'S'}`).join(' | ')}</div>` : ''}
@@ -2292,6 +2797,7 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
         part3Score: Number(f.part3Score) || 0.5,
         createdAt: new Date().toISOString().slice(0, 10),
         images: Object.assign({}, f.images),
+        tikzAssets: Object.assign({}, f.tikzAssets || {}),
         latex: f.latex
       };
 
@@ -2327,8 +2833,133 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
         part3Score: exam.part3Score || 0.5,
         latex: exam.latex,
         images: Object.assign({}, exam.images || {}),
+        tikzAssets: Object.assign({}, exam.tikzAssets || {}),
         previewQuestions: LatexParser.parse(exam.latex)
       };
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.resetTeacherForm = function() {
+      State.teacherForm = {
+        editingId: null,
+        title: '',
+        grade: 'Toán 12',
+        duration: 90,
+        part1Score: 0.25,
+        part3Score: 0.5,
+        latex: '',
+        images: {},
+        tikzAssets: {},
+        previewQuestions: null
+      };
+      renderApp();
+    };
+
+    /* TikZ Teacher Tools */
+    window.freezeTikzSvg = function(tikzId) {
+      const svg = TikzEngine.liveSvgCache[tikzId];
+      if (!svg) return showToast('Hình TikZ chưa biên dịch xong!', 'warning');
+      State.teacherForm.tikzAssets[tikzId] = svg;
+      renderApp();
+      showToast('Đã đóng băng hình thành SVG tĩnh (hiển thị tức thì cho học sinh)!', 'success');
+    };
+
+    window.uploadTikzAsset = function(tikzId, file) {
+      if (!file) return;
+      const reader = new FileReader();
+      if (/\.svg$/i.test(file.name) || file.type === 'image/svg+xml') {
+        reader.onload = (e) => {
+          State.teacherForm.tikzAssets[tikzId] = e.target.result;
+          renderApp();
+          showToast('Đã gắn file SVG vào hình TikZ!', 'success');
+        };
+        reader.readAsText(file, 'UTF-8');
+      } else {
+        reader.onload = (e) => {
+          State.teacherForm.tikzAssets[tikzId] = e.target.result;
+          renderApp();
+          showToast('Đã gắn ảnh vào hình TikZ!', 'success');
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    window.pasteTikzImage = async function(tikzId) {
+      try {
+        if (navigator.clipboard && navigator.clipboard.read) {
+          const items = await navigator.clipboard.read();
+          for (const item of items) {
+            const imgType = item.types.find(t => t.startsWith('image/'));
+            if (imgType) {
+              const blob = await item.getType(imgType);
+              const reader = new FileReader();
+              reader.onload = (e) => {
+                State.teacherForm.tikzAssets[tikzId] = e.target.result;
+                renderApp();
+                showToast('Đã dán ảnh từ Clipboard vào hình TikZ!', 'success');
+              };
+              reader.readAsDataURL(blob);
+              return;
+            }
+          }
+          showToast('Clipboard chưa có ảnh. Hãy chụp màn hình (Win+Shift+S) rồi thử lại!', 'warning');
+        } else {
+          showToast('Trình duyệt chặn đọc Clipboard tự động. Thầy hãy dùng nút "Tải ảnh PNG/SVG".', 'warning');
+        }
+      } catch (err) {
+        showToast('Không đọc được ảnh từ Clipboard. Thầy hãy cấp quyền hoặc dùng nút "Tải ảnh PNG/SVG".', 'warning');
+      }
+    };
+
+    window.openPasteSvgModal = function(tikzId) {
+      const modal = document.getElementById('modal-container');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200">
+          <h3 class="text-base font-extrabold text-slate-900 mb-2">Dán mã SVG cho hình TikZ</h3>
+          <p class="text-xs text-slate-500 mb-3">Dán đoạn mã bắt đầu bằng <code>&lt;svg ...&gt;</code> và kết thúc bằng <code>&lt;/svg&gt;</code>:</p>
+          <textarea id="paste-svg-textarea" rows="7" class="w-full p-3 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="<svg ...>...</svg>"></textarea>
+          <div class="flex items-center justify-end gap-2.5 mt-4">
+            <button type="button" id="svg-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Hủy</button>
+            <button type="button" id="svg-save-btn" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700">Lưu mã SVG</button>
+          </div>
+        </div>
+      `;
+      const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); };
+      document.getElementById('svg-cancel-btn').onclick = close;
+      document.getElementById('svg-save-btn').onclick = () => {
+        const val = document.getElementById('paste-svg-textarea').value.trim();
+        if (!val.includes('<svg')) return showToast('Mã SVG không hợp lệ!', 'error');
+        State.teacherForm.tikzAssets[tikzId] = val;
+        close();
+        renderApp();
+        showToast('Đã lưu mã SVG tĩnh!', 'success');
+      };
+    };
+
+    window.toggleTikzCodeView = function(tikzId) {
+      const el = document.getElementById('code-view-' + tikzId);
+      if (el) el.classList.toggle('hidden');
+    };
+
+    window.removeTikzAsset = function(tikzId) {
+      delete State.teacherForm.tikzAssets[tikzId];
+      renderApp();
+      showToast('Đã xóa ảnh tĩnh, quay về chế độ tự biên dịch.', 'info');
+    };
+
+    window.forceLoadTikzFrame = function(frameId, tikzId) {
+      const wrap = document.getElementById('wrap-' + frameId);
+      const rawCode = TikzEngine.rawCodeMap[tikzId];
+      if (!wrap || !rawCode) return;
+      const srcdoc = TikzEngine.buildTikzJaxSrcdoc(frameId, tikzId, rawCode);
+      wrap.innerHTML = `
+        <div id="status-${frameId}" class="text-xs text-slate-500 py-2">Đang thử biên dịch TikZJax...</div>
+        <iframe id="${frameId}" sandbox="allow-scripts" class="w-full border-0 overflow-hidden" style="height: 200px;" srcdoc="${escapeHtml(srcdoc)}"></iframe>
+      `;
+    };
       renderApp();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
