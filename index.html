@@ -949,6 +949,13 @@ ${safeTikz}
             result += str.slice(pos, arg1.end);
             pos = arg1.end;
             continue;
+          }
+          result += str.slice(pos, found) + arg1.content + '\n\n' + arg2.content;
+          pos = arg2.end;
+        }
+        return result;
+      },
+
       toHtml(rawLatex, options = {}) {
         if (!rawLatex) return '';
         let text = this.unwrapImmini(rawLatex.trim());
@@ -1590,6 +1597,22 @@ ${safeTikz}
       const rawMax = +(p1Max + p2Max + p3Max).toFixed(2);
       const scaled10 = rawMax > 0 ? +((rawTotal / rawMax) * 10).toFixed(2) : 0;
 
+      State.gradeResult = {
+        rawTotal, rawMax, scaled10,
+        p1: { score: +p1Score.toFixed(2), max: +p1Max.toFixed(2), correct: p1Correct, total: p1Total },
+        p2: { score: +p2Score.toFixed(2), max: +p2Max.toFixed(2), correct: p2FullCorrect, total: p2Total },
+        p3: { score: +p3Score.toFixed(2), max: +p3Max.toFixed(2), correct: p3Correct, total: p3Total },
+        perQuestion
+      };
+      State.studentView = 'review';
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      showToast(`Đã chấm bài xong! Điểm của bạn: ${scaled10} / 10`, 'success');
+    }
+
+    /* ============================================================================
+       6. TEACHER MODE ACTIONS & STANDALONE GITHUB PAGES EXPORT
+       ============================================================================ */
     const SAMPLE_LATEX_SNIPPET = `% Mẫu cú pháp ex_test chuẩn 3 phần (có sẵn Hình vẽ TikZ & Bảng biến thiên tkz-tab)
 \\begin{ex}
 Cho parabol $(P): y = x^2$ như hình vẽ.
@@ -2027,28 +2050,6 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
 
           <div class="math-content text-slate-900 text-[15px] leading-relaxed">
             ${LatexParser.toHtml(q.stem, renderOpts)}
-          </div>
-          ` : ''}
-        </div>
-      ` : '';
-
-      return `
-        <article id="question-${globalIdx}" class="bg-white rounded-2xl p-5 sm:p-6 border border-slate-200 shadow-sm scroll-mt-24">
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-3 py-1 rounded-lg bg-blue-600 text-white text-xs font-bold">Câu ${partLocalIdx + 1}</span>
-              ${statusBadge}
-            </div>
-            ${!isReview ? `
-              <button type="button" onclick="toggleFlag('${q.uid}')" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${isFlagged ? 'bg-amber-100 text-amber-800 border border-amber-300' : 'text-slate-500 hover:bg-slate-100'}">
-                <svg class="w-4 h-4" fill="${isFlagged ? 'currentColor' : 'none'}" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z"/></svg>
-                <span class="hidden sm:inline">${isFlagged ? 'Đã đánh dấu' : 'Đánh dấu'}</span>
-              </button>
-            ` : ''}
-          </div>
-
-          <div class="math-content text-slate-900 text-[15px] leading-relaxed">
-            ${LatexParser.toHtml(q.stem)}
           </div>
 
           ${customImg ? `
@@ -2959,24 +2960,6 @@ Ta có $I = \\left.x^3\\right|_0^2 = 2^3 - 0^3 = 8$.
         <div id="status-${frameId}" class="text-xs text-slate-500 py-2">Đang thử biên dịch TikZJax...</div>
         <iframe id="${frameId}" sandbox="allow-scripts" class="w-full border-0 overflow-hidden" style="height: 200px;" srcdoc="${escapeHtml(srcdoc)}"></iframe>
       `;
-    };
-      renderApp();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-
-    window.resetTeacherForm = function() {
-      State.teacherForm = {
-        editingId: null,
-        title: '',
-        grade: 'Toán 12',
-        duration: 90,
-        part1Score: 0.25,
-        part3Score: 0.5,
-        latex: '',
-        images: {},
-        previewQuestions: null
-      };
-      renderApp();
     };
 
     window.confirmDeleteExam = function(id) {
