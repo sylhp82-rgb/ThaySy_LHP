@@ -77,18 +77,20 @@
     .tikz-safe-box {
       position: relative !important;
       overflow: hidden !important;
-      contain: layout style !important;
+      contain: layout paint style !important;
+      isolation: isolate !important;
     }
     .tikz-safe-box svg {
-      position: static !important;
+      position: relative !important;
       inset: auto !important;
       top: auto !important;
       left: auto !important;
       right: auto !important;
       bottom: auto !important;
       float: none !important;
-      z-index: auto !important;
+      z-index: 1 !important;
       transform: none !important;
+      overflow: hidden !important;
       display: block !important;
       max-width: 100% !important;
       max-height: 340px !important;
@@ -198,8 +200,8 @@
       stripLayoutCss(cssText) {
         if (!cssText) return '';
         return cssText
-          .replace(/(?:^|[;\s{])(?:position|top|left|right|bottom|inset|z-index|float)\s*:[^;!}]+(?:!important)?\s*;?/gi, (m) => {
-            return m.startsWith('{') ? '{' : '';
+          .replace(/(^|[;\s{])(?:position|top|left|right|bottom|inset|z-index|float|overflow)\s*:[^;!}]+(?:!important)?\s*;?/gi, (_, prefix) => {
+            return (prefix === '{' || prefix === ';') ? prefix : '';
           })
           .replace(/;\s*;/g, ';')
           .trim();
@@ -247,8 +249,8 @@
             return cleaned ? `style=${q}${cleaned}${q}` : '';
           });
 
-          // Remove x="..." y="..." on root <svg> if present
-          attrs = attrs.replace(/\s+(?:x|y)\s*=\s*(["'])[^"']*\1/gi, '');
+          // Remove x="...", y="...", overflow="..." on root <svg> if present
+          attrs = attrs.replace(/\s+(?:x|y|overflow)\s*=\s*(["'])[^"']*\1/gi, '');
 
           // Synthesize viewBox if width & height exist but viewBox is missing
           if (!/\bviewBox\s*=/i.test(attrs)) {
@@ -267,22 +269,21 @@
 
         // 5. Prefix EVERY id="..." and references (url(#...), href="#...", xlink:href="#...")
         const safePrefix = String(uniquePrefix || 'svg_').replace(/[^a-zA-Z0-9_-]/g, '_') + '_';
-        const idSet = new Set();
+        const renamedIds = new Set();
         s = s.replace(/\bid\s*=\s*(["'])([^"']+)\1/g, (_, q, idVal) => {
           if (idVal.startsWith(safePrefix)) {
-            idSet.add(idVal);
             return `id=${q}${idVal}${q}`;
           }
-          idSet.add(idVal);
+          renamedIds.add(idVal);
           return `id=${q}${safePrefix}${idVal}${q}`;
         });
 
-        if (idSet.size > 0) {
+        if (renamedIds.size > 0) {
           s = s.replace(/url\(\s*(["']?)#([^)"']+)\1\s*\)/g, (full, q, refId) => {
-            return idSet.has(refId) ? `url(${q}#${safePrefix}${refId}${q})` : full;
+            return renamedIds.has(refId) ? `url(${q}#${safePrefix}${refId}${q})` : full;
           });
           s = s.replace(/\b(xlink:href|href)\s*=\s*(["'])#([^"']+)\2/g, (full, attr, q, refId) => {
-            return idSet.has(refId) ? `${attr}=${q}#${safePrefix}${refId}${q}` : full;
+            return renamedIds.has(refId) ? `${attr}=${q}#${safePrefix}${refId}${q}` : full;
           });
         }
 
@@ -1819,7 +1820,7 @@ ${sClose}
       toHtml(rawLatex, renderOpts = {}) {
         if (!rawLatex) return '';
         let text = this.unwrapImmini(rawLatex.trim());
-        const tikzTokens = [], tableTokens = [];
+        const tikzTokens = [], tableTokens = [], imgTokens = [];
 
         text = text.replace(/\\begin\{tikzpicture\}[\s\S]*?\\end\{tikzpicture\}/g, (fullMatch) => {
           const idx = tikzTokens.length;
@@ -1830,7 +1831,9 @@ ${sClose}
         text = this.replaceCommand1(text, 'includegraphics', (url) => {
           const cleanUrl = url.trim();
           if (/^https?:\/\//i.test(cleanUrl) || /^data:image\//i.test(cleanUrl)) {
-            return `___IMG_TAG_${encodeURIComponent(cleanUrl)}___`;
+            const idx = imgTokens.length;
+            imgTokens.push(cleanUrl);
+            return `___IMG_TOKEN_${idx}___`;
           }
           return '';
         });
@@ -1893,8 +1896,9 @@ ${sClose}
             const item = tikzTokens[Number(idxStr)];
             return item ? TikzEngine.renderBlock(item.hash, item.code, renderOpts) : '';
           })
-          .replace(/___IMG_TAG_([^_]+)___/g, (_, encodedUrl) => {
-            return SvgSanitizer.renderToSafeHtml(decodeURIComponent(encodedUrl), 'img_' + Math.random().toString(36).slice(2, 6));
+          .replace(/___IMG_TOKEN_(\d+)___/g, (_, idxStr) => {
+            const url = imgTokens[Number(idxStr)];
+            return url ? SvgSanitizer.renderToSafeHtml(url, 'img_' + idxStr + '_' + Math.random().toString(36).slice(2, 6)) : '';
           });
       },
 
@@ -3828,4 +3832,694 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                       <button type="button" onclick="insertSampleLatex()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Chèn code mẫu</button>
                       <label class="px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold cursor-pointer">
                         <span>Tải file .tex lên</span>
-                        <input type="
+                        <input type="file" accept=".tex,.txt" class="hidden" onchange="if(this.files[0]) loadExamTexFile(this.files[0])" />
+                      </label>
+                    </div>
+                  </div>
+                  <textarea rows="12" oninput="State.teacherForm.latex = this.value" placeholder="Dán mã LaTeX các câu hỏi \\begin{ex} ... \\end{ex} vào đây..." class="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">${escapeHtml(f.latex)}</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button type="button" onclick="previewTeacherLatex()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">Phân tích & Xem trước</button>
+                  <button type="button" onclick="saveTeacherExam()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition">${f.editingId ? 'Cập nhật đề thi' : 'Lưu vào kho đề'}</button>
+                  ${f.editingId ? `<button type="button" onclick="resetTeacherForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">Hủy chỉnh sửa</button>` : ''}
+                </div>
+
+                ${preview ? `
+                  <div class="pt-5 border-t border-slate-200 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                      <div class="flex flex-wrap items-center gap-2 text-xs font-bold">
+                        <span class="px-2.5 py-1 rounded-lg bg-blue-100 text-blue-800">Tổng: ${preview.length} câu</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">Phần I: ${p1Count}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">Phần II: ${p2Count}</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">Phần III: ${p3Count}</span>
+                        ${totalTikz > 0 ? `<span class="px-2.5 py-1 rounded-lg ${pendingTikzCount === 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">TikZ: ${staticTikzCount}/${totalTikz} đã đóng gói</span>` : ''}
+                      </div>
+                      ${pendingTikzCount > 0 ? `
+                        <button type="button" onclick="batchConvertAllTikz('exam')" ${State.batchProgress ? 'disabled' : ''} class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold transition">
+                          ${State.batchProgress ? escapeHtml(State.batchProgress.statusText) : `Đóng gói tất cả ${pendingTikzCount} hình TikZ → SVG`}
+                        </button>
+                      ` : ''}
+                    </div>
+
+                    <div class="space-y-4 max-h-[650px] overflow-y-auto pr-1">
+                      ${preview.map((q, idx) => {
+                        const renderOpts = { tikzSvgs: f.tikzSvgs || {}, isTeacherPreview: true };
+                        const qImg = f.images && f.images[q.uid];
+                        const typeLabel = q.type === 'mcq' ? 'Phần I (Trắc nghiệm)' : (q.type === 'tf' ? 'Phần II (Đúng/Sai)' : 'Phần III (Trả lời ngắn)');
+                        return `
+                          <div class="relative overflow-hidden p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                              <div class="flex items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-md bg-blue-600 text-white text-xs font-bold">Câu ${idx + 1}</span>
+                                <span class="text-xs font-semibold text-slate-500">${typeLabel}</span>
+                              </div>
+                              <div class="flex items-center gap-1.5">
+                                <label class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:border-blue-400 text-slate-700 text-[11px] font-bold cursor-pointer">
+                                  <span>+ Ảnh minh họa</span>
+                                  <input type="file" accept="image/*" class="hidden" onchange="if(this.files[0]) uploadQuestionImage('${q.uid}', this.files[0])" />
+                                </label>
+                                ${qImg ? `<button type="button" onclick="removeQuestionImage('${q.uid}')" class="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 text-[11px] font-bold">Xóa ảnh</button>` : ''}
+                              </div>
+                            </div>
+                            <div class="math-content text-sm text-slate-800 leading-relaxed">${LatexParser.toHtml(q.stem, renderOpts)}</div>
+                            ${qImg ? SvgSanitizer.renderToSafeHtml(qImg, 'prev_img_' + q.uid) : ''}
+                            ${q.type === 'mcq' ? `
+                              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                                ${q.options.map((o, oi) => `
+                                  <div class="p-2.5 rounded-lg border ${oi === q.correctIndex ? 'border-emerald-400 bg-emerald-50 text-emerald-900 font-semibold' : 'border-slate-200 bg-white text-slate-700'}">
+                                    <strong>${['A', 'B', 'C', 'D'][oi]}.</strong> ${LatexParser.toHtml(o, renderOpts)}
+                                  </div>
+                                `).join('')}
+                              </div>
+                            ` : (q.type === 'tf' ? `
+                              <div class="space-y-1.5 text-xs">
+                                ${q.statements.map((st, si) => `
+                                  <div class="p-2 rounded-lg border border-slate-200 bg-white flex items-start justify-between gap-2">
+                                    <span><strong>${['a', 'b', 'c', 'd'][si]})</strong> ${LatexParser.toHtml(st.text, renderOpts)}</span>
+                                    <span class="px-2 py-0.5 rounded font-bold shrink-0 ${st.isTrue ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${st.isTrue ? 'Đúng' : 'Sai'}</span>
+                                  </div>
+                                `).join('')}
+                              </div>
+                            ` : `
+                              <div class="text-xs font-semibold text-slate-700">Đáp số: <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-mono font-bold">${escapeHtml(q.answer)}</span></div>
+                            `)}
+                            ${renderTikzToolsList(q.tikzBlocks, f.tikzSvgs, 'exam')}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="lg:col-span-4 space-y-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-slate-900">Kho đề thi hiện có (${State.exams.length})</h3>
+                  </div>
+                  <div class="space-y-2.5 max-h-[70vh] overflow-y-auto pr-1">
+                    ${State.exams.map(ex => {
+                      const qCount = LatexParser.parse(ex.latex).length;
+                      const isEditing = f.editingId === ex.id;
+                      return `
+                        <div class="p-3.5 rounded-xl border transition ${isEditing ? 'border-blue-500 bg-blue-50/50' : 'border-slate-200 bg-slate-50/40'}">
+                          <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="px-2 py-0.5 rounded-md bg-blue-100 text-blue-800 text-[11px] font-bold">${escapeHtml(ex.grade || 'Toán THPT')}</span>
+                            <span class="text-[11px] text-slate-500">${qCount} câu • ${ex.duration}p</span>
+                          </div>
+                          <div class="text-sm font-bold text-slate-900 leading-snug mb-2.5">${escapeHtml(ex.title)}</div>
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="editTeacherExam('${ex.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Sửa</button>
+                            <button type="button" onclick="State.mode='student'; State.studentTab='exam'; startExam('${ex.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Thi thử</button>
+                            <button type="button" onclick="deleteTeacherExam('${ex.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold ml-auto">Xóa</button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : State.teacherSubTab === 'topics' ? `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-8 bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-5">
+                <div class="flex items-center justify-between gap-2">
+                  <h3 class="text-base font-extrabold text-slate-900">${tf.editingId ? 'Chỉnh sửa chuyên đề tự đọc' : 'Tạo chuyên đề tự đọc mới'}</h3>
+                  ${tf.editingId ? `<button onclick="resetTopicForm()" class="text-xs font-semibold text-slate-500 hover:text-slate-800">+ Tạo chuyên đề mới</button>` : ''}
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Tên chuyên đề *</label>
+                    <input type="text" value="${escapeHtml(tf.title)}" oninput="State.topicForm.title = this.value" placeholder="VD: Khảo sát và vẽ đồ thị hàm số" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Khối / Môn</label>
+                    <input type="text" value="${escapeHtml(tf.grade)}" oninput="State.topicForm.grade = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Chương / Chủ đề</label>
+                    <input type="text" value="${escapeHtml(tf.chapter)}" oninput="State.topicForm.chapter = this.value" placeholder="VD: Chương I • Ứng dụng đạo hàm" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Thời lượng đọc (phút)</label>
+                    <input type="number" min="3" max="180" value="${tf.readTime}" oninput="State.topicForm.readTime = Number(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Link PDF đính kèm (tùy chọn)</label>
+                    <input type="url" value="${escapeHtml(tf.pdfUrl)}" oninput="State.topicForm.pdfUrl = this.value" placeholder="https://drive.google.com/..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-xs font-bold text-slate-600 mb-1.5">Mô tả ngắn</label>
+                    <input type="text" value="${escapeHtml(tf.summary)}" oninput="State.topicForm.summary = this.value" placeholder="Tóm tắt nội dung trọng tâm của chuyên đề..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm" />
+                  </div>
+                </div>
+
+                <div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <label class="text-xs font-bold text-slate-600">Nội dung LaTeX chuyên đề (hỗ trợ \\section, \\begin{dn}, \\begin{dl}, \\begin{dang}, \\begin{vd}...)</label>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="insertSampleTopicLatex()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">Chèn mẫu</button>
+                      <label class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer">
+                        <span>Tải file .tex</span>
+                        <input type="file" accept=".tex,.txt" class="hidden" onchange="if(this.files[0]) loadTopicTexFile(this.files[0])" />
+                      </label>
+                    </div>
+                  </div>
+                  <textarea rows="12" oninput="State.topicForm.latex = this.value" placeholder="Nhập nội dung LaTeX chuyên đề..." class="w-full p-3.5 rounded-xl border border-slate-300 font-mono text-xs bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">${escapeHtml(tf.latex)}</textarea>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button type="button" onclick="previewTopicLatex()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">Xem trước chuyên đề</button>
+                  <button type="button" onclick="saveTeacherTopic()" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition">${tf.editingId ? 'Cập nhật chuyên đề' : 'Lưu chuyên đề'}</button>
+                  ${tf.editingId ? `<button type="button" onclick="resetTopicForm()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">Hủy</button>` : ''}
+                </div>
+
+                ${tf.previewParsed ? `
+                  <div class="pt-5 border-t border-slate-200 space-y-4">
+                    ${topicTikzBlocks.length > 0 ? `
+                      <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                        <span class="text-xs font-bold text-slate-700">Hình TikZ trong chuyên đề: ${topicStaticTikz}/${topicTikzBlocks.length} đã đóng gói</span>
+                        ${topicPendingTikz > 0 ? `
+                          <button type="button" onclick="batchConvertAllTikz('topic')" ${State.batchProgress ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                            ${State.batchProgress ? escapeHtml(State.batchProgress.statusText) : `Đóng gói ${topicPendingTikz} hình TikZ → SVG`}
+                          </button>
+                        ` : ''}
+                      </div>
+                      ${renderTikzToolsList(topicTikzBlocks, tf.tikzSvgs, 'topic')}
+                    ` : ''}
+                    <div class="relative overflow-hidden p-5 rounded-xl border border-slate-200 bg-white max-h-[600px] overflow-y-auto">
+                      ${tf.previewParsed.html}
+                    </div>
+                  </div>
+                ` : ''}
+              </div>
+
+              <div class="lg:col-span-4 space-y-4">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-3">
+                  <h3 class="text-sm font-extrabold text-slate-900">Kho chuyên đề hiện có (${State.topics.length})</h3>
+                  <div class="space-y-2.5 max-h-[70vh] overflow-y-auto pr-1">
+                    ${State.topics.map(tp => {
+                      const isEditing = tf.editingId === tp.id;
+                      return `
+                        <div class="p-3.5 rounded-xl border transition ${isEditing ? 'border-indigo-500 bg-indigo-50/50' : 'border-slate-200 bg-slate-50/40'}">
+                          <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-800 text-[11px] font-bold">${escapeHtml(tp.grade || 'Toán THPT')}</span>
+                            <span class="text-[11px] text-slate-500">~${tp.readTime || 15} phút</span>
+                          </div>
+                          <div class="text-sm font-bold text-slate-900 leading-snug mb-2.5">${escapeHtml(tp.title)}</div>
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <button type="button" onclick="editTeacherTopic('${tp.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Sửa</button>
+                            <button type="button" onclick="State.mode='student'; State.studentTab='topics'; openTopicReader('${tp.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Đọc thử</button>
+                            <button type="button" onclick="deleteTeacherTopic('${tp.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold ml-auto">Xóa</button>
+                          </div>
+                        </div>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : `
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <div class="space-y-6">
+                <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs space-y-4">
+                  <h3 class="text-base font-extrabold text-slate-900">Thông tin Website & Bảo mật Giáo viên</h3>
+                  <div class="space-y-3">
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 mb-1">Tên trang web (Header)</label>
+                      <input type="text" value="${escapeHtml(sf.siteTitle)}" oninput="State.settingsForm.siteTitle = this.value" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+                    </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-600 mb-1">Dòng mô tả phụ</label>
+                      <input type="text" value="${escapeHtml(sf.siteSubtitle)}" oninput="State.settingsForm.siteSubtitle = this.value" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+                    </div>
+                    <label class="flex items-center justify-between gap-2 pt-2 cursor-pointer">
+                      <span class="text-xs font-semibold text-slate-700">Ẩn nút Giáo viên trên thanh menu (mở bằng bấm 5 lần Logo hoặc Ctrl+Shift+G)</span>
+                      <input type="checkbox" ${sf.hideTeacherButton ? 'checked' : ''} onchange="State.settingsForm.hideTeacherButton = this.checked" class="w-4 h-4 accent-blue-600 rounded" />
+                    </label>
+                  </div>
+                  <div class="pt-4 border-t border-slate-100 space-y-3">
+                    <div class="text-xs font-bold text-slate-600">Đổi mật khẩu Giáo viên (để trống nếu giữ nguyên)</div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input type="password" value="${escapeHtml(sf.newPass)}" oninput="State.settingsForm.newPass = this.value" placeholder="Mật khẩu mới..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+                      <input type="password" value="${escapeHtml(sf.confirmPass)}" oninput="State.settingsForm.confirmPass = this.value" placeholder="Nhập lại mật khẩu mới..." class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm" />
+                    </div>
+                  </div>
+                  <button type="button" onclick="saveSiteSettings()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-sm transition">Lưu tất cả cài đặt Website & Thu điểm</button>
+                </div>
+
+                ${renderTikzApiConfigCard()}
+              </div>
+
+              <div class="space-y-6">
+                ${renderGoogleSheetsConfigCard()}
+              </div>
+            </div>
+          `}
+        </main>
+      `;
+    }
+
+    /* ============================================================================
+       12. EVENT HANDLERS (STUDENT, TOPICS, TEACHER EXAMS & TOPICS)
+       ============================================================================ */
+    window.switchMode = function (mode) {
+      if (mode === 'teacher') {
+        if (!State.isTeacherAuthenticated) { openTeacherPasswordModal(); return; }
+        clearInterval(State.timerInterval);
+        State.studentView = 'select';
+        State.mode = 'teacher';
+      } else {
+        State.mode = 'student';
+      }
+      renderApp();
+    };
+
+    window.switchStudentTab = function (tab) {
+      if (State.mode === 'student' && State.studentView === 'taking' && tab !== 'exam') {
+        showModal({
+          title: 'Rời khỏi bài thi đang làm?',
+          message: 'Tiến trình làm bài hiện tại sẽ không được lưu nếu bạn chuyển sang mục khác.',
+          confirmText: 'Chuyển mục',
+          danger: true,
+          onConfirm: () => {
+            clearInterval(State.timerInterval);
+            State.studentView = 'select';
+            State.studentTab = tab;
+            State.activeTopicId = null;
+            renderApp();
+          }
+        });
+        return;
+      }
+      State.mode = 'student';
+      State.studentTab = tab;
+      if (tab === 'topics') State.activeTopicId = null;
+      renderApp();
+    };
+
+    window.selectExam = function (examId) {
+      State.selectedExamId = examId;
+      renderApp();
+    };
+
+    window.setMcqAnswer = function (uid, idx) {
+      State.answers[uid] = idx;
+      renderApp();
+    };
+
+    window.setTfAnswer = function (uid, stmtIdx, boolVal) {
+      if (!State.answers[uid] || typeof State.answers[uid] !== 'object') State.answers[uid] = {};
+      State.answers[uid][stmtIdx] = boolVal;
+      renderApp();
+    };
+
+    window.setShortAnswer = function (uid, val) {
+      State.answers[uid] = val;
+      const done = countAnswered(), total = State.questions.length;
+      const dp = document.getElementById('desktop-progress');
+      const mp = document.getElementById('mobile-progress');
+      if (dp) dp.textContent = `${done} / ${total}`;
+      if (mp) mp.textContent = `${done}/${total}`;
+    };
+
+    window.toggleFlag = function (uid) {
+      State.flags[uid] = !State.flags[uid];
+      renderApp();
+    };
+
+    window.toggleSolution = function (uid) {
+      State.revealedSolutions[uid] = !State.revealedSolutions[uid];
+      renderApp();
+    };
+
+    window.revealAllSolutions = function () {
+      State.questions.forEach(q => { if (q.solution) State.revealedSolutions[q.uid] = true; });
+      renderApp();
+    };
+
+    window.scrollToQuestion = function (globalIdx) {
+      State.mobilePaletteOpen = false;
+      const el = document.getElementById(`question-${globalIdx}`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.toggleMobilePalette = function () {
+      State.mobilePaletteOpen = !State.mobilePaletteOpen;
+      renderApp();
+    };
+
+    window.confirmExitExam = function () {
+      showModal({
+        title: 'Thoát bài thi hiện tại?',
+        message: 'Mọi câu trả lời bạn đã chọn trong lượt thi này sẽ bị hủy. Bạn có chắc chắn muốn thoát?',
+        confirmText: 'Thoát bài thi',
+        danger: true,
+        onConfirm: () => {
+          clearInterval(State.timerInterval);
+          State.studentView = 'select';
+          renderApp();
+        }
+      });
+    };
+
+    window.backToSelectExam = function () {
+      clearInterval(State.timerInterval);
+      State.studentView = 'select';
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // --- Topic Reader Handlers ---
+    window.openTopicReader = function (topicId) {
+      State.activeTopicId = topicId;
+      State.topicRevealedSolutions = {};
+      State.topicMobileTocOpen = false;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.closeTopicReader = function () {
+      State.activeTopicId = null;
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.scrollToTopicSection = function (secId) {
+      State.topicMobileTocOpen = false;
+      const el = document.getElementById(secId);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    window.changeTopicFontSize = function (delta) {
+      State.topicFontSize = Math.min(Math.max((State.topicFontSize || 15) + delta, 12), 22);
+      renderApp();
+    };
+
+    window.toggleTopicSolution = function (solId) {
+      State.topicRevealedSolutions[solId] = !State.topicRevealedSolutions[solId];
+      renderApp();
+    };
+
+    window.toggleAllTopicSolutions = function (ids, openFlag) {
+      (ids || []).forEach(id => { State.topicRevealedSolutions[id] = !!openFlag; });
+      renderApp();
+    };
+
+    window.toggleMarkTopicRead = function (topicId) {
+      State.readTopics[topicId] = !State.readTopics[topicId];
+      saveReadTopics(State.readTopics);
+      renderApp();
+      showToast(State.readTopics[topicId] ? 'Đã đánh dấu hoàn thành chuyên đề!' : 'Đã bỏ đánh dấu đã đọc.', 'info');
+    };
+
+    // --- Teacher Exam Handlers ---
+    window.insertSampleLatex = function () {
+      State.teacherForm.latex = SAMPLE_LATEX_SNIPPET;
+      State.teacherForm.previewQuestions = LatexParser.parse(SAMPLE_LATEX_SNIPPET);
+      renderApp();
+      showToast('Đã chèn đoạn mã LaTeX mẫu!', 'info');
+    };
+
+    window.loadExamTexFile = function (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        State.teacherForm.latex = e.target.result || '';
+        if (!State.teacherForm.title.trim()) {
+          State.teacherForm.title = file.name.replace(/\.[^.]+$/, '');
+        }
+        State.teacherForm.previewQuestions = LatexParser.parse(State.teacherForm.latex);
+        renderApp();
+        showToast(`Đã nạp file ${file.name} (${State.teacherForm.previewQuestions.length} câu hỏi)!`, 'success');
+      };
+      reader.readAsText(file, 'UTF-8');
+    };
+
+    window.previewTeacherLatex = function () {
+      const qs = LatexParser.parse(State.teacherForm.latex);
+      State.teacherForm.previewQuestions = qs;
+      renderApp();
+      if (qs.length === 0) showToast('Không tìm thấy câu hỏi nào trong cặp \\begin{ex}...\\end{ex}!', 'warning');
+      else showToast(`Đã phân tích thành công ${qs.length} câu hỏi!`, 'success');
+    };
+
+    window.saveTeacherExam = function () {
+      const f = State.teacherForm;
+      if (!f.title.trim()) return showToast('Vui lòng nhập Tên đề thi!', 'warning');
+      const qs = LatexParser.parse(f.latex);
+      if (qs.length === 0) return showToast('Nội dung LaTeX chưa có câu hỏi hợp lệ!', 'warning');
+
+      if (f.editingId) {
+        const idx = State.exams.findIndex(e => e.id === f.editingId);
+        if (idx !== -1) {
+          State.exams[idx] = {
+            ...State.exams[idx],
+            title: f.title.trim(),
+            grade: f.grade.trim() || 'Toán THPT',
+            duration: Number(f.duration) || 90,
+            part1Score: Number(f.part1Score) || 0.25,
+            part3Score: Number(f.part3Score) || 0.5,
+            latex: f.latex,
+            images: { ...(f.images || {}) },
+            tikzSvgs: { ...(f.tikzSvgs || {}) }
+          };
+        }
+        showToast('Đã cập nhật đề thi thành công!', 'success');
+      } else {
+        const newExam = {
+          id: 'exam-' + Date.now(),
+          title: f.title.trim(),
+          grade: f.grade.trim() || 'Toán THPT',
+          duration: Number(f.duration) || 90,
+          part1Score: Number(f.part1Score) || 0.25,
+          part3Score: Number(f.part3Score) || 0.5,
+          createdAt: new Date().toISOString().slice(0, 10),
+          latex: f.latex,
+          images: { ...(f.images || {}) },
+          tikzSvgs: { ...(f.tikzSvgs || {}) }
+        };
+        State.exams.unshift(newExam);
+        State.selectedExamId = newExam.id;
+        showToast('Đã thêm đề thi mới vào kho!', 'success');
+      }
+      saveExamsToStorage(State.exams);
+      resetTeacherForm();
+    };
+
+    window.editTeacherExam = function (examId) {
+      const ex = State.exams.find(e => e.id === examId);
+      if (!ex) return;
+      State.teacherForm = {
+        editingId: ex.id,
+        title: ex.title || '',
+        grade: ex.grade || 'Toán 12',
+        duration: ex.duration || 90,
+        part1Score: ex.part1Score || 0.25,
+        part3Score: ex.part3Score || 0.5,
+        latex: ex.latex || '',
+        images: { ...(ex.images || {}) },
+        tikzSvgs: { ...(ex.tikzSvgs || {}) },
+        previewQuestions: LatexParser.parse(ex.latex || '')
+      };
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteTeacherExam = function (examId) {
+      showModal({
+        title: 'Xóa đề thi này?',
+        message: 'Đề thi sẽ bị xóa khỏi kho đề hiện tại. Bạn có chắc chắn muốn xóa?',
+        confirmText: 'Xóa đề',
+        danger: true,
+        onConfirm: () => {
+          State.exams = State.exams.filter(e => e.id !== examId);
+          saveExamsToStorage(State.exams);
+          if (State.selectedExamId === examId) State.selectedExamId = State.exams[0]?.id || null;
+          if (State.teacherForm.editingId === examId) resetTeacherForm();
+          else renderApp();
+          showToast('Đã xóa đề thi.', 'info');
+        }
+      });
+    };
+
+    window.resetTeacherForm = function () {
+      State.teacherForm = {
+        editingId: null, title: '', grade: 'Toán 12', duration: 90, part1Score: 0.25, part3Score: 0.5,
+        latex: '', images: {}, tikzSvgs: {}, previewQuestions: null
+      };
+      renderApp();
+    };
+
+    window.uploadQuestionImage = function (uid, file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (!State.teacherForm.images) State.teacherForm.images = {};
+        State.teacherForm.images[uid] = e.target.result;
+        renderApp();
+        showToast('Đã đính kèm ảnh minh họa cho câu hỏi!', 'success');
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.removeQuestionImage = function (uid) {
+      if (State.teacherForm.images) delete State.teacherForm.images[uid];
+      renderApp();
+      showToast('Đã gỡ ảnh minh họa.', 'info');
+    };
+
+    // --- Teacher Topic Handlers ---
+    window.insertSampleTopicLatex = function () {
+      const sample = `\\section{Kiến thức trọng tâm}\n\\begin{dn}[Khái niệm cơ bản]\nNội dung định nghĩa có công thức $f(x) = ax^2 + bx + c$.\n\\end{dn}\n\\begin{vd}[Ví dụ minh họa]\nTính đạo hàm của $y = x^3 - 3x$.\n\\loigiai{\nTa có $y' = 3x^2 - 3$.\n}\n\\end{vd}`;
+      State.topicForm.latex = sample;
+      State.topicForm.previewParsed = TopicParser.parse(sample, { tikzSvgs: State.topicForm.tikzSvgs || {}, isTeacherPreview: true });
+      renderApp();
+    };
+
+    window.loadTopicTexFile = function (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        State.topicForm.latex = e.target.result || '';
+        if (!State.topicForm.title.trim()) State.topicForm.title = file.name.replace(/\.[^.]+$/, '');
+        previewTopicLatex();
+      };
+      reader.readAsText(file, 'UTF-8');
+    };
+
+    window.previewTopicLatex = function () {
+      State.topicForm.previewParsed = TopicParser.parse(State.topicForm.latex, { tikzSvgs: State.topicForm.tikzSvgs || {}, isTeacherPreview: true });
+      renderApp();
+    };
+
+    window.saveTeacherTopic = function () {
+      const tf = State.topicForm;
+      if (!tf.title.trim()) return showToast('Vui lòng nhập Tên chuyên đề!', 'warning');
+      if (!tf.latex.trim()) return showToast('Vui lòng nhập nội dung LaTeX chuyên đề!', 'warning');
+
+      if (tf.editingId) {
+        const idx = State.topics.findIndex(t => t.id === tf.editingId);
+        if (idx !== -1) {
+          State.topics[idx] = {
+            ...State.topics[idx],
+            title: tf.title.trim(),
+            grade: tf.grade.trim() || 'Toán THPT',
+            chapter: tf.chapter.trim(),
+            readTime: Number(tf.readTime) || 15,
+            summary: tf.summary.trim(),
+            pdfUrl: tf.pdfUrl.trim(),
+            latex: tf.latex,
+            tikzSvgs: { ...(tf.tikzSvgs || {}) }
+          };
+        }
+        showToast('Đã cập nhật chuyên đề!', 'success');
+      } else {
+        State.topics.unshift({
+          id: 'topic-' + Date.now(),
+          title: tf.title.trim(),
+          grade: tf.grade.trim() || 'Toán THPT',
+          chapter: tf.chapter.trim(),
+          readTime: Number(tf.readTime) || 15,
+          summary: tf.summary.trim(),
+          pdfUrl: tf.pdfUrl.trim(),
+          createdAt: new Date().toISOString().slice(0, 10),
+          latex: tf.latex,
+          tikzSvgs: { ...(tf.tikzSvgs || {}) }
+        });
+        showToast('Đã thêm chuyên đề mới!', 'success');
+      }
+      saveTopicsToStorage(State.topics);
+      resetTopicForm();
+    };
+
+    window.editTeacherTopic = function (topicId) {
+      const tp = State.topics.find(t => t.id === topicId);
+      if (!tp) return;
+      State.topicForm = {
+        editingId: tp.id,
+        title: tp.title || '',
+        grade: tp.grade || 'Toán 12',
+        chapter: tp.chapter || '',
+        readTime: tp.readTime || 15,
+        summary: tp.summary || '',
+        pdfUrl: tp.pdfUrl || '',
+        latex: tp.latex || '',
+        tikzSvgs: { ...(tp.tikzSvgs || {}) },
+        previewParsed: TopicParser.parse(tp.latex || '', { tikzSvgs: tp.tikzSvgs || {}, isTeacherPreview: true })
+      };
+      renderApp();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.deleteTeacherTopic = function (topicId) {
+      showModal({
+        title: 'Xóa chuyên đề này?',
+        message: 'Chuyên đề sẽ bị xóa khỏi danh sách. Bạn có chắc chắn muốn xóa?',
+        confirmText: 'Xóa chuyên đề',
+        danger: true,
+        onConfirm: () => {
+          State.topics = State.topics.filter(t => t.id !== topicId);
+          saveTopicsToStorage(State.topics);
+          if (State.topicForm.editingId === topicId) resetTopicForm();
+          else renderApp();
+          showToast('Đã xóa chuyên đề.', 'info');
+        }
+      });
+    };
+
+    window.resetTopicForm = function () {
+      State.topicForm = {
+        editingId: null, title: '', grade: 'Toán 12', chapter: '', readTime: 15, summary: '', pdfUrl: '',
+        latex: '', tikzSvgs: {}, previewParsed: null
+      };
+      renderApp();
+    };
+
+    /* ============================================================================
+       13. MAIN RENDER LOOP & INITIALIZATION
+       ============================================================================ */
+    function renderFooter() {
+      return `
+        <footer class="no-print mt-auto py-5 border-t border-slate-200 bg-white/80 text-center text-xs text-slate-500">
+          <div class="max-w-7xl mx-auto px-4">
+            ${escapeHtml(State.config.siteTitle)} • Hệ thống ôn luyện Toán THPT chuẩn cấu trúc 2025
+          </div>
+        </footer>
+      `;
+    }
+
+    window.renderApp = function () {
+      try {
+        const root = document.getElementById('app-root');
+        if (!root) return;
+
+        let mainContent = '';
+        if (State.mode === 'teacher') {
+          mainContent = renderTeacherMode();
+        } else if (State.studentTab === 'topics') {
+          mainContent = State.activeTopicId ? renderTopicReaderScreen() : renderTopicsListScreen();
+        } else {
+          mainContent = (State.studentView === 'taking' || State.studentView === 'review')
+            ? renderExamWorkspace()
+            : renderStudentSelectScreen();
+        }
+
+        root.innerHTML = renderNavbar() + mainContent + renderFooter();
+        renderMath(root);
+      } catch (err) {
+        console.error('renderApp error:', err);
+        renderFatalRecovery(err && err.message ? err.message : String(err));
+      }
+    };
+
+    // Initial boot
+    try {
+      renderApp();
+      if (hasTeacherUrlParam() && !State.isTeacherAuthenticated) {
+        openTeacherPasswordModal();
+      }
+    } catch (bootErr) {
+      renderFatalRecovery(bootErr && bootErr.message ? bootErr.message : String(bootErr));
+    }
+  </script>
+</body>
+</html>
