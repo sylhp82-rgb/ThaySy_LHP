@@ -1,0 +1,572 @@
+<!-- ... existing code ... -->
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-200 selection:text-blue-900">
+
+  <!-- Embedded Exams Data Store (Updated automatically when exporting standalone index.html) -->
+  <script id="embedded-exams-data" type="application/json">null</script>
+  <!-- Embedded Site Config & Security Store (Updated automatically when exporting standalone index.html) -->
+  <script id="embedded-site-config" type="application/json">null</script>
+
+  <!-- Main App Root -->
+<!-- ... existing code ... -->
+    /* ============================================================================
+       3. APPLICATION STATE, SECURITY (SHA-256) & STORAGE
+       ============================================================================ */
+    /**
+     * Pure-JS SHA-256 implementation (works reliably on both HTTPS GitHub Pages and local file://)
+     */
+    function sha256(ascii) {
+      function rightRotate(value, amount) {
+        return (value >>> amount) | (value << (32 - amount));
+      }
+      const mathPow = Math.pow;
+      const maxWord = mathPow(2, 32);
+      let result = '';
+      const words = [];
+      const asciiBitLength = ascii.length * 8;
+      let hash = sha256.h = sha256.h || [];
+      const k = sha256.k = sha256.k || [];
+      let primeCounter = k.length;
+      const isComposite = {};
+      for (let candidate = 2; primeCounter < 64; candidate++) {
+        if (!isComposite[candidate]) {
+          for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+          hash[primeCounter] = (mathPow(candidate, 0.5) * maxWord) | 0;
+          k[primeCounter++] = (mathPow(candidate, 1 / 3) * maxWord) | 0;
+        }
+      }
+      ascii += '\x80';
+      while ((ascii.length % 64) - 56) ascii += '\x00';
+      for (let i = 0; i < ascii.length; i++) {
+        const j = ascii.charCodeAt(i);
+        if (j >> 8) return '';
+        words[i >> 2] |= j << ((3 - i) % 4) * 8;
+      }
+      words[words.length] = (asciiBitLength / maxWord) | 0;
+      words[words.length] = asciiBitLength;
+      hash = hash.slice(0, 8);
+      for (let j = 0; j < words.length;) {
+        const w = words.slice(j, (j += 16));
+        const oldHash = hash.slice(0);
+        for (let i = 0; i < 64; i++) {
+          const w15 = w[i - 15], w2 = w[i - 2];
+          const a = hash[0], e = hash[4];
+          const temp1 = hash[7]
+            + (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25))
+            + ((e & hash[5]) ^ ((~e) & hash[6]))
+            + k[i]
+            + (w[i] = (i < 16) ? w[i] : (
+              w[i - 16]
+              + (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3))
+              + w[i - 7]
+              + (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))
+            ) | 0);
+          const temp2 = (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22))
+            + ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+          hash = [(temp1 + temp2) | 0].concat(hash);
+          hash[4] = (hash[4] + temp1) | 0;
+          hash.pop();
+        }
+        for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+      }
+      for (let i = 0; i < 8; i++) {
+        for (let j = 3; j + 1; j--) {
+          const b = (hash[i] >> (j * 8)) & 255;
+          result += ((b < 16) ? '0' : '') + b.toString(16);
+        }
+      }
+      return result;
+    }
+
+    const STORAGE_KEY = 'toan_thpt_latex_exams_v1';
+    const CONFIG_STORAGE_KEY = 'toan_thpt_latex_config_v1';
+    const AUTH_SESSION_KEY = 'toan_thpt_gv_auth_v1';
+
+    function getDefaultPassHash() {
+      return sha256(atob('dG9hbjIwMjY='));
+    }
+
+    const DEFAULT_CONFIG = {
+      siteTitle: 'LUYỆN ĐỀ TOÁN THPT',
+      siteSubtitle: 'Hệ thống thi thử trực tuyến từ nguồn LaTeX (ex_test)',
+      hideTeacherButton: true,
+      teacherPassHash: getDefaultPassHash(),
+      isDefaultPassword: true,
+      dataVersion: 0
+    };
+
+    function hasTeacherUrlParam() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        return params.get('gv') === '1' || params.get('admin') === '1';
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function loadInitialStore() {
+      let embeddedExams = null;
+      let embeddedConfig = null;
+      try {
+        const exEl = document.getElementById('embedded-exams-data');
+        if (exEl && exEl.textContent.trim() && exEl.textContent.trim() !== 'null') {
+          const parsed = JSON.parse(exEl.textContent);
+          if (Array.isArray(parsed) && parsed.length > 0) embeddedExams = parsed;
+        }
+      } catch (e) {
+        console.warn('Could not parse embedded exams:', e);
+      }
+      try {
+        const cfgEl = document.getElementById('embedded-site-config');
+        if (cfgEl && cfgEl.textContent.trim() && cfgEl.textContent.trim() !== 'null') {
+          const parsed = JSON.parse(cfgEl.textContent);
+          if (parsed && typeof parsed === 'object') embeddedConfig = parsed;
+        }
+      } catch (e) {
+        console.warn('Could not parse embedded config:', e);
+      }
+
+      let savedExams = null;
+      let savedConfig = null;
+      try {
+        const sEx = localStorage.getItem(STORAGE_KEY);
+        if (sEx) {
+          const parsed = JSON.parse(sEx);
+          if (Array.isArray(parsed) && parsed.length > 0) savedExams = parsed;
+        }
+        const sCfg = localStorage.getItem(CONFIG_STORAGE_KEY);
+        if (sCfg) {
+          const parsed = JSON.parse(sCfg);
+          if (parsed && typeof parsed === 'object') savedConfig = parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read localStorage:', e);
+      }
+
+      const embeddedVersion = Number(embeddedConfig?.dataVersion) || 0;
+      const savedVersion = Number(savedConfig?.dataVersion) || 0;
+
+      // If embedded index.html has a newer version than localStorage, refresh automatically for students!
+      if (embeddedVersion > savedVersion && embeddedExams) {
+        const mergedCfg = { ...DEFAULT_CONFIG, ...embeddedConfig };
+        if (!mergedCfg.teacherPassHash) mergedCfg.teacherPassHash = getDefaultPassHash();
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(embeddedExams));
+          localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(mergedCfg));
+        } catch (e) {}
+        return { exams: embeddedExams, config: mergedCfg };
+      }
+
+      const finalConfig = { ...DEFAULT_CONFIG, ...(embeddedConfig || {}), ...(savedConfig || {}) };
+      if (!finalConfig.teacherPassHash) finalConfig.teacherPassHash = getDefaultPassHash();
+      const finalExams = savedExams || embeddedExams || JSON.parse(JSON.stringify(DEFAULT_EXAMS));
+      return { exams: finalExams, config: finalConfig };
+    }
+
+    function saveExamsToStorage(exams) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(exams));
+      } catch (e) {
+        showToast('Bộ nhớ trình duyệt đầy (do ảnh lớn). Hãy tải file index.html hoặc JSON để lưu trữ!', 'error');
+      }
+    }
+
+    function saveConfigToStorage(config) {
+      try {
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(config));
+      } catch (e) {
+        console.warn('Could not save config:', e);
+      }
+    }
+
+    const initialStore = loadInitialStore();
+
+    const State = {
+      mode: 'student', // 'student' | 'teacher'
+      exams: initialStore.exams,
+      config: initialStore.config,
+      isTeacherAuthenticated: sessionStorage.getItem(AUTH_SESSION_KEY) === '1',
+
+      // Student exam session
+<!-- ... existing code ... -->
+      // Teacher workspace
+      teacherForm: {
+        editingId: null,
+        title: '',
+        grade: 'Toán 12',
+        duration: 90,
+        part1Score: 0.25,
+        part3Score: 0.5,
+        latex: '',
+        images: {},
+        previewQuestions: null
+      },
+      settingsForm: {
+        siteTitle: initialStore.config.siteTitle,
+        siteSubtitle: initialStore.config.siteSubtitle,
+        hideTeacherButton: initialStore.config.hideTeacherButton,
+        newPass: '',
+        confirmPass: ''
+      },
+      showGuide: false
+    };
+
+    if (State.exams.length > 0) {
+      State.selectedExamId = State.exams[0].id;
+    }
+    document.title = State.config.siteTitle || DEFAULT_CONFIG.siteTitle;
+
+    /* ============================================================================
+       4. UI UTILITIES: MATHJAX, TOASTS, MODALS
+       ============================================================================ */
+<!-- ... existing code ... -->
+    function exportStandaloneHtml() {
+      try {
+        // Clone current document cleanly
+        const docClone = document.documentElement.cloneNode(true);
+
+        // Update <title> in cloned document to match siteTitle
+        const titleEl = docClone.querySelector('title');
+        if (titleEl) {
+          titleEl.textContent = State.config.siteTitle || DEFAULT_CONFIG.siteTitle;
+        }
+
+        // Remove dynamically injected MathJax styles & assistive elements
+        docClone.querySelectorAll('style[id^="MJX"], style.mjx-styles').forEach(el => el.remove());
+
+        // Clear dynamic app root, modal, toast containers
+        const appRoot = docClone.querySelector('#app-root');
+        if (appRoot) appRoot.innerHTML = '';
+        const toastEl = docClone.querySelector('#toast-container');
+        if (toastEl) toastEl.innerHTML = '';
+        const modalEl = docClone.querySelector('#modal-container');
+        if (modalEl) {
+          modalEl.innerHTML = '';
+          modalEl.classList.add('hidden');
+          modalEl.classList.remove('flex');
+        }
+
+        // Inject current exams safely into #embedded-exams-data
+        const dataScript = docClone.querySelector('#embedded-exams-data');
+        if (dataScript) {
+          const safeJson = JSON.stringify(State.exams).replace(/<\/script/gi, '<\\/script');
+          dataScript.textContent = safeJson;
+        }
+
+        // Inject current site config (with bumped dataVersion) safely into #embedded-site-config
+        const exportConfig = {
+          siteTitle: State.config.siteTitle || DEFAULT_CONFIG.siteTitle,
+          siteSubtitle: State.config.siteSubtitle || DEFAULT_CONFIG.siteSubtitle,
+          hideTeacherButton: State.config.hideTeacherButton !== false,
+          teacherPassHash: State.config.teacherPassHash || getDefaultPassHash(),
+          isDefaultPassword: !!State.config.isDefaultPassword,
+          dataVersion: Date.now()
+        };
+        const configScript = docClone.querySelector('#embedded-site-config');
+        if (configScript) {
+          const safeCfgJson = JSON.stringify(exportConfig).replace(/<\/script/gi, '<\\/script');
+          configScript.textContent = safeCfgJson;
+        }
+
+        const htmlContent = '<!DOCTYPE html>\n' + docClone.outerHTML;
+<!-- ... existing code ... -->
+    /* ============================================================================
+       7. RENDER FUNCTIONS
+       ============================================================================ */
+    function renderNavbar() {
+      const showUrlLoginBtn = !State.isTeacherAuthenticated && State.config.hideTeacherButton && hasTeacherUrlParam();
+      let navControls = '';
+
+      if (State.isTeacherAuthenticated) {
+        navControls = `
+          <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0 gap-1">
+            <button onclick="switchMode('student')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${State.mode === 'student' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span>Làm bài thi</span>
+            </button>
+            <button onclick="switchMode('teacher')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${State.mode === 'teacher' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+              <span class="hidden sm:inline">Quản lý & Nhập LaTeX</span>
+              <span class="sm:hidden">Giáo viên</span>
+            </button>
+            <button onclick="lockTeacherMode()" title="Khóa chế độ Giáo viên" class="px-2.5 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold text-rose-600 hover:bg-rose-50 transition flex items-center gap-1">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <span class="hidden md:inline">Khóa GV</span>
+            </button>
+          </nav>
+        `;
+      } else if (!State.config.hideTeacherButton) {
+        navControls = `
+          <nav class="flex items-center bg-slate-100 p-1 rounded-xl shrink-0">
+            <button onclick="switchMode('student')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${State.mode === 'student' ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span>Làm bài thi</span>
+            </button>
+            <button onclick="switchMode('teacher')" class="px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+              <span class="hidden sm:inline">Quản lý & Nhập LaTeX</span>
+              <span class="sm:hidden">Giáo viên</span>
+            </button>
+          </nav>
+        `;
+      } else if (showUrlLoginBtn) {
+        navControls = `
+          <button onclick="openTeacherLoginModal()" class="px-3.5 py-2 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            <span>Đăng nhập GV</span>
+          </button>
+        `;
+      } else {
+        navControls = `
+          <div class="px-3 py-1.5 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-100 shrink-0 hidden sm:flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Phòng thi trực tuyến</span>
+          </div>
+        `;
+      }
+
+      return `
+        <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div onclick="handleLogoClick()" class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0 cursor-pointer select-none active:scale-95 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+                </svg>
+              </div>
+              <div class="truncate">
+                <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">${escapeHtml(State.config.siteTitle || DEFAULT_CONFIG.siteTitle)}</h1>
+                <p class="text-xs text-slate-500 hidden sm:block truncate">${escapeHtml(State.config.siteSubtitle || DEFAULT_CONFIG.siteSubtitle)}</p>
+              </div>
+            </div>
+
+            ${navControls}
+          </div>
+        </header>
+      `;
+    }
+
+    function renderStudentSelectScreen() {
+<!-- ... existing code ... -->
+            <!-- Right: Saved Exams List & Site Settings -->
+            <div class="lg:col-span-4 space-y-4">
+              <!-- Teacher Settings & Security Card -->
+              <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                    <span>Cài đặt Website & Bảo mật</span>
+                  </h3>
+                </div>
+
+                <div class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Tên tiêu đề Website</label>
+                    <input type="text" value="${escapeHtml(State.settingsForm.siteTitle)}" oninput="State.settingsForm.siteTitle = this.value" placeholder="VD: TOÁN THẦY SỸ - LHP" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 mb-1">Dòng mô tả phụ</label>
+                    <input type="text" value="${escapeHtml(State.settingsForm.siteSubtitle)}" oninput="State.settingsForm.siteSubtitle = this.value" placeholder="Hệ thống luyện đề trực tuyến" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+                  <label class="flex items-start gap-2.5 cursor-pointer pt-1">
+                    <input type="checkbox" ${State.settingsForm.hideTeacherButton ? 'checked' : ''} onchange="State.settingsForm.hideTeacherButton = this.checked" class="w-4 h-4 mt-0.5 accent-blue-600 rounded shrink-0" />
+                    <span class="text-xs font-semibold text-slate-700 leading-snug">Ẩn hoàn toàn nút Quản lý & Nhập LaTeX trên máy học sinh</span>
+                  </label>
+
+                  <div class="pt-3 border-t border-slate-100 space-y-2.5">
+                    <div class="text-xs font-bold text-slate-600">Đổi mật khẩu Giáo viên (để trống nếu giữ nguyên)</div>
+                    <input type="password" value="${escapeHtml(State.settingsForm.newPass)}" oninput="State.settingsForm.newPass = this.value" placeholder="Mật khẩu mới (tối thiểu 4 ký tự)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                    <input type="password" value="${escapeHtml(State.settingsForm.confirmPass)}" oninput="State.settingsForm.confirmPass = this.value" placeholder="Nhập lại mật khẩu mới" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                  </div>
+
+                  <button type="button" onclick="saveSiteSettings()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shadow-xs">
+                    Lưu cài đặt
+                  </button>
+                </div>
+
+                <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1.5 leading-relaxed">
+                  <div class="font-bold text-amber-800">3 cách mở lại chế độ Giáo viên khi đã ẩn nút:</div>
+                  <ul class="list-disc pl-4 space-y-0.5">
+                    <li>Thêm <code class="bg-amber-100 px-1 rounded font-bold">?gv=1</code> vào cuối đường link web.</li>
+                    <li>Nhấn tổ hợp phím <code class="bg-amber-100 px-1 rounded font-bold">Ctrl + Shift + G</code> (hoặc Alt+Shift+G).</li>
+                    <li>Bấm liên tiếp <strong>5 lần vào biểu tượng Logo</strong> góc trên bên trái.</li>
+                  </ul>
+                  ${State.config.isDefaultPassword ? `<div class="pt-1 text-amber-800 font-semibold">Mật khẩu mặc định hiện tại: <code class="bg-white px-1.5 py-0.5 rounded border border-amber-300">toan2026</code> (thầy nên đổi ngay).</div>` : ''}
+                </div>
+              </div>
+
+              <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-xs">
+<!-- ... existing code ... -->
+    /* ============================================================================
+       8. EVENT HANDLERS (GLOBAL) & TEACHER AUTHENTICATION
+       ============================================================================ */
+    let logoClickCount = 0;
+    let logoClickTimer = null;
+
+    window.handleLogoClick = function() {
+      logoClickCount++;
+      clearTimeout(logoClickTimer);
+      if (logoClickCount >= 5) {
+        logoClickCount = 0;
+        if (State.isTeacherAuthenticated) {
+          switchMode('teacher');
+        } else {
+          openTeacherLoginModal();
+        }
+        return;
+      }
+      logoClickTimer = setTimeout(() => {
+        logoClickCount = 0;
+      }, 2500);
+    };
+
+    window.openTeacherLoginModal = function() {
+      const modal = document.getElementById('modal-container');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.innerHTML = `
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-slate-200">
+          <div class="flex items-center gap-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Đăng nhập Giáo viên</h3>
+              <p class="text-xs text-slate-500">Nhập mật khẩu để mở khu vực quản lý đề</p>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <div class="relative">
+              <input id="gv-pass-input" type="password" placeholder="Nhập mật khẩu giáo viên..." autocomplete="current-password"
+                class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+              <button type="button" id="gv-toggle-pass" title="Hiện/ẩn mật khẩu" class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+              </button>
+            </div>
+            <div id="gv-pass-error" class="hidden text-xs font-semibold text-rose-600">Mật khẩu không chính xác. Vui lòng thử lại!</div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2.5 mt-6">
+            <button type="button" id="gv-cancel-btn" class="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition">Hủy</button>
+            <button type="button" id="gv-submit-btn" class="px-5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition">Mở khóa</button>
+          </div>
+        </div>
+      `;
+
+      const inputEl = document.getElementById('gv-pass-input');
+      const errEl = document.getElementById('gv-pass-error');
+      const toggleBtn = document.getElementById('gv-toggle-pass');
+      const close = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      const verify = () => {
+        const val = inputEl.value;
+        const expectedHash = State.config.teacherPassHash || getDefaultPassHash();
+        if (sha256(val) === expectedHash) {
+          close();
+          State.isTeacherAuthenticated = true;
+          sessionStorage.setItem(AUTH_SESSION_KEY, '1');
+          clearInterval(State.timerInterval);
+          State.studentView = 'select';
+          State.mode = 'teacher';
+          renderApp();
+          showToast('Đã mở khóa chế độ Giáo viên!', 'success');
+        } else {
+          errEl.classList.remove('hidden');
+          inputEl.focus();
+          inputEl.select();
+        }
+      };
+
+      toggleBtn.onclick = () => {
+        inputEl.type = inputEl.type === 'password' ? 'text' : 'password';
+      };
+      document.getElementById('gv-cancel-btn').onclick = close;
+      document.getElementById('gv-submit-btn').onclick = verify;
+      inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') verify();
+        else if (e.key === 'Escape') close();
+      });
+      setTimeout(() => inputEl.focus(), 50);
+    };
+
+    window.lockTeacherMode = function() {
+      State.isTeacherAuthenticated = false;
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      State.mode = 'student';
+      State.studentView = 'select';
+      renderApp();
+      showToast('Đã khóa chế độ Giáo viên!', 'info');
+    };
+
+    window.saveSiteSettings = function() {
+      const sf = State.settingsForm;
+      const newTitle = sf.siteTitle.trim() || DEFAULT_CONFIG.siteTitle;
+      const newSubtitle = sf.siteSubtitle.trim() || DEFAULT_CONFIG.siteSubtitle;
+
+      if (sf.newPass || sf.confirmPass) {
+        if (sf.newPass.length < 4) {
+          return showToast('Mật khẩu mới cần có ít nhất 4 ký tự!', 'warning');
+        }
+        if (sf.newPass !== sf.confirmPass) {
+          return showToast('Mật khẩu xác nhận không khớp!', 'error');
+        }
+        State.config.teacherPassHash = sha256(sf.newPass);
+        State.config.isDefaultPassword = false;
+        sf.newPass = '';
+        sf.confirmPass = '';
+      }
+
+      State.config.siteTitle = newTitle;
+      State.config.siteSubtitle = newSubtitle;
+      State.config.hideTeacherButton = !!sf.hideTeacherButton;
+      saveConfigToStorage(State.config);
+      document.title = State.config.siteTitle;
+      renderApp();
+      showToast('Đã lưu cài đặt! Nhớ bấm "Tải xuống index.html trọn gói" để cập nhật lên GitHub.', 'success');
+    };
+
+    window.switchMode = function(mode) {
+      if (mode === 'teacher' && !State.isTeacherAuthenticated) {
+        openTeacherLoginModal();
+        return;
+      }
+      if (State.mode === 'student' && State.studentView === 'taking' && mode === 'teacher') {
+        showModal({
+          title: 'Rời khỏi bài thi?',
+          message: 'Bạn đang làm bài thi. Chuyển sang chế độ Giáo viên sẽ tạm dừng bài làm hiện tại.',
+          confirmText: 'Chuyển chế độ',
+          onConfirm: () => {
+            clearInterval(State.timerInterval);
+            State.studentView = 'select';
+            State.mode = mode;
+            renderApp();
+          }
+        });
+        return;
+      }
+      State.mode = mode;
+      renderApp();
+    };
+<!-- ... existing code ... -->
+    // Global keyboard shortcut: Ctrl+Shift+G or Alt+Shift+G to unlock Teacher Mode
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (State.isTeacherAuthenticated) {
+          switchMode('teacher');
+        } else {
+          openTeacherLoginModal();
+        }
+      }
+    });
+
+    // Initial render
+    document.addEventListener('DOMContentLoaded', () => {
+      renderApp();
+    });
+  </script>
+</body>
+</html>
