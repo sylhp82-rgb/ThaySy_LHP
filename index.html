@@ -310,7 +310,7 @@ Do đó mặt phẳng $(P): 2x - y + 3z - 5 = 0$ có một vectơ pháp tuyến 
 \\end{ex}
 
 \\begin{ex}
-Cho hai biến cố $A$ và $B$ với $P(A) = 0{,}4$, $P(B) = 0{,}5$ và $P(A \\cap B) = 0{,}2$. Xác suất có điều kiện $P(A\\mid B)$ bằng
+Cho hai biến cố $A$ và $B$ với $P(A) = 0{,}4$, $P(B) = 0{,}5$ và $P(A \\cap B) = 0{,}2$. Trong chương trình \\lq\\lq Kết nối bạn đọc yêu sách $2026$\\rq\\rq\\par Xác suất có điều kiện $P(A\\mid B)$ bằng
 \\choice
 {$0{,}2$}
 {$0{,}5$}
@@ -699,6 +699,36 @@ Vậy tổng các nghiệm là $0 + 2 = 2$.
       pendingHeadlessJobs: {},
 
       /**
+       * Strip Vietnamese diacritics for quick TikZJax fallback
+       */
+      stripVietnameseDiacritics(str) {
+        return String(str || '')
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .replace(/đ/g, 'd')
+          .replace(/Đ/g, 'D');
+      },
+
+      /**
+       * Detect Vietnamese diacritics or packages unsupported by browser TikZJax
+       */
+      analyzeTikz(rawCode) {
+        const code = String(rawCode || '');
+        const hasVietnamese = /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(code);
+        const unsupportedMatch = code.match(/\\(?:tkzDef|tkzDraw|tkzLabel|tkzMark|tkzInter|tdplot|begin\{axis\}|addplot|usepackage\{(?:tkz-euclide|tikz-3dplot|pgfplots|vietnam|utf8)\})/i);
+        const hasUnsupportedPkg = !!unsupportedMatch;
+        const reasons = [];
+        if (hasVietnamese) reasons.push('chứa chữ tiếng Việt có dấu');
+        if (hasUnsupportedPkg) reasons.push(`dùng gói/lệnh mở rộng (${unsupportedMatch[0]})`);
+        return {
+          hasVietnamese,
+          hasUnsupportedPkg,
+          canRunTikzJax: !hasVietnamese && !hasUnsupportedPkg,
+          reasonText: reasons.join(' và ')
+        };
+      },
+
+      /**
        * Sanitize SVG string safely before injecting into DOM
        */
       sanitizeSvg(svgStr) {
@@ -1029,7 +1059,25 @@ ${sClose}
           }
         }
 
-        // TIER 3: Fallback isolated TikZJax iframe
+        // TIER 3: Smart check BEFORE running TikZJax (avoid pointless 35s timeout)
+        const analysis = this.analyzeTikz(rawCode);
+        if (!analysis.canRunTikzJax) {
+          if (renderOpts.isTeacherPreview) {
+            return `
+              <div class="my-3 p-4 rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/80 text-amber-900 text-xs leading-relaxed">
+                <div class="font-bold text-amber-800 mb-1">⚠️ Hình TikZ này ${escapeHtml(analysis.reasonText)} (TikZJax không hỗ trợ trực tiếp)</div>
+                <div>Thầy hãy dùng <strong>API TikZ2SVG</strong>, bấm <strong>Bỏ dấu TV & thử TikZJax</strong> (nếu chỉ có tiếng Việt), hoặc <strong>Click khung bên dưới rồi nhấn Ctrl+V</strong> để dán ảnh chụp từ PDF siêu nhanh.</div>
+              </div>
+            `;
+          }
+          return `
+            <div class="my-3 p-4 rounded-xl border border-slate-200 bg-slate-50 text-slate-600 text-xs text-center">
+              Hình vẽ minh họa đang chờ giáo viên đóng gói sang ảnh tĩnh (SVG/PNG).
+            </div>
+          `;
+        }
+
+        // Pure TikZ -> Fallback isolated TikZJax iframe
         const jobId = `live_${tikzHash}_${Math.random().toString(36).slice(2, 7)}`;
         this.liveRegistry[jobId] = { tikzHash, rawCode };
         const srcdocAttr = escapeHtml(this.buildTikzJaxSrcdoc(jobId, rawCode, 35000));
@@ -1065,6 +1113,11 @@ ${sClose}
           const payload = { tikz: rawTikzCode, preamble };
           if (cfg.authMode === 'body' && cfg.apiKey) payload.apiKey = cfg.apiKey.trim();
           body = JSON.stringify(payload);
+        } else if (cfg.requestFormat === 'json_latex') {
+          headers['Content-Type'] = 'application/json';
+          const payload = { latex: rawTikzCode, preamble };
+          if (cfg.authMode === 'body' && cfg.apiKey) payload.apiKey = cfg.apiKey.trim();
+          body = JSON.stringify(payload);
         } else {
           headers['Content-Type'] = 'application/json';
           const payload = { code: rawTikzCode, preamble };
@@ -1072,35 +1125,34 @@ ${sClose}
           body = JSON.stringify(payload);
         }
 
-        const res = await fetch(endpoint, { method: 'POST', headers, body });
-        if (!res.ok) throw new Error(`API trả về mã lỗi HTTP ${res.status}`);
+        let res;
+        try {
+          res = await fetch(endpoint, { method: 'POST', headers, body });
+        } catch (netErr) {
+          throw new Error('Lỗi mạng hoặc máy chủ API không bật CORS (Failed to fetch).');
+        }
+        if (!res.ok) throw new Error(`API trả về mã lỗi HTTP ${res.status} (kiểm tra lại URL hoặc API Key).`);
 
         const contentType = (res.headers.get('content-type') || '').toLowerCase();
-        if (contentType.includes('image/svg')) {
-          const svgText = await res.text();
-          const clean = this.sanitizeSvg(svgText);
-          if (!clean) throw new Error('API trả về SVG không hợp lệ.');
-          return { type: 'svg', content: clean, source: 'api' };
-        }
-        if (contentType.startsWith('image/')) {
+        if (contentType.startsWith('image/') && !contentType.includes('svg')) {
           const blob = await res.blob();
           const dataUrl = await this.blobToDataUrl(blob);
           return { type: 'image', content: dataUrl, source: 'api' };
         }
 
         const rawText = await res.text();
-        if (rawText.includes('<svg')) {
-          const clean = this.sanitizeSvg(rawText);
-          if (clean) return { type: 'svg', content: clean, source: 'api' };
+        const directSvg = this.sanitizeSvg(rawText);
+        if (directSvg) {
+          return { type: 'svg', content: directSvg, source: 'api' };
         }
 
         try {
           const json = JSON.parse(rawText);
-          const candidate = json.svg || json.data?.svg || json.result || json.image || json.url || '';
-          if (typeof candidate === 'string') {
-            if (candidate.includes('<svg')) {
-              const clean = this.sanitizeSvg(candidate);
-              if (clean) return { type: 'svg', content: clean, source: 'api' };
+          const candidate = json.svg || json.data || json.image || json.url || json.result || '';
+          if (typeof candidate === 'string' && candidate.trim()) {
+            const cleanSvg = this.sanitizeSvg(candidate);
+            if (cleanSvg) {
+              return { type: 'svg', content: cleanSvg, source: 'api' };
             }
             if (candidate.startsWith('data:image/') || /^https?:\/\//i.test(candidate)) {
               return { type: 'image', content: candidate, source: 'api' };
@@ -1237,6 +1289,12 @@ ${sClose}
         try {
           return await this.compileViaQuickLatex(rawTikzCode, cfg);
         } catch (e) { errors.push('QuickLaTeX: ' + e.message); }
+
+        const analysis = this.analyzeTikz(rawTikzCode);
+        if (!analysis.canRunTikzJax) {
+          errors.push(`TikZJax bỏ qua vì ${analysis.reasonText}`);
+          throw new Error(errors.join(' | '));
+        }
 
         try {
           return await this.compileViaTikzJaxHeadless(rawTikzCode, 30000);
@@ -1671,23 +1729,56 @@ ${sClose}
         const processed = parts.map((segment, idx) => {
           if (idx % 2 === 1) return segment;
           let s = segment;
-          s = s.replace(/\\allowdisplaybreaks|\\noindent|\\displaystyle|\\centering/g, '');
+
+          // LaTeX quotes outside math mode
+          s = s.replace(/\\lq\s*\\lq\b/g, '&ldquo;');
+          s = s.replace(/\\rq\s*\\rq\b/g, '&rdquo;');
+          s = s.replace(/\\lq\b/g, '&lsquo;');
+          s = s.replace(/\\rq\b/g, '&rsquo;');
+          s = s.replace(/\\textquotedblleft\b/g, '&ldquo;');
+          s = s.replace(/\\textquotedblright\b/g, '&rdquo;');
+          s = s.replace(/``/g, '&ldquo;');
+          s = s.replace(/''/g, '&rdquo;');
+
+          // Escaped special characters outside math mode
+          s = s.replace(/\\%/g, '%');
+          s = s.replace(/\\&/g, '&amp;');
+          s = s.replace(/\\_/g, '_');
+          s = s.replace(/\\\$/g, '$');
+
+          // Spacing & layout commands
+          s = s.replace(/\\allowdisplaybreaks|\\noindent|\\displaystyle|\\centering|\\smallskip|\\medskip|\\bigskip/g, '');
+          s = s.replace(/\\(?:hspace|vspace)\*?\{[^}]*\}/g, ' ');
           s = s.replace(/\\qquad/g, '&emsp;&emsp;');
           s = s.replace(/\\quad/g, '&emsp;');
           s = s.replace(/~/g, '&nbsp;');
+
+          // Text formatting commands
           s = this.replaceCommand1(s, 'textbf', (c) => `<strong class="font-semibold text-slate-900">${c}</strong>`);
           s = this.replaceCommand1(s, 'textit', (c) => `<em class="italic">${c}</em>`);
           s = this.replaceCommand1(s, 'emph', (c) => `<em class="italic">${c}</em>`);
           s = this.replaceCommand1(s, 'underline', (c) => `<span class="underline">${c}</span>`);
+          s = this.replaceCommand1(s, 'texttt', (c) => `<code class="font-mono text-xs bg-slate-100 px-1 py-0.5 rounded">${c}</code>`);
+          s = this.replaceCommand1(s, 'textsc', (c) => `<span class="uppercase tracking-wide text-[0.9em]">${c}</span>`);
+
+          // Center & List environments (including ex_test listEX)
           s = s.replace(/\\begin\{center\}/g, '<div class="text-center my-2">');
           s = s.replace(/\\end\{center\}/g, '</div>');
+          s = s.replace(/\\begin\{listEX\}(?:\[[^\]]*\])?/g, '<ul class="list-disc pl-5 my-2 space-y-1">');
+          s = s.replace(/\\end\{listEX\}/g, '</ul>');
           s = s.replace(/\\begin\{itemize\}/g, '<ul class="list-disc pl-5 my-2 space-y-1">');
           s = s.replace(/\\end\{itemize\}/g, '</ul>');
-          s = s.replace(/\\begin\{enumerate\}/g, '<ol class="list-decimal pl-5 my-2 space-y-1">');
+          s = s.replace(/\\begin\{enumerate\}(?:\[[^\]]*\])?/g, '<ol class="list-decimal pl-5 my-2 space-y-1">');
           s = s.replace(/\\end\{enumerate\}/g, '</ol>');
           s = s.replace(/\\item\b\s*/g, '<li>');
+
+          // Paragraph & line breaks outside math mode (\par, \newline, \linebreak, \\)
+          s = s.replace(/\\(?:par|newline|linebreak)\b\s*/g, '<br/>');
           s = s.replace(/\\\\(\[[^\]]*\])?/g, '<br/>');
           s = s.replace(/\n\s*\n/g, '<br/>');
+          // Collapse excessive consecutive <br/> and trim trailing <br/>
+          s = s.replace(/(?:<br\/>\s*){3,}/g, '<br/><br/>');
+          s = s.replace(/(?:<br\/>\s*)+$/g, '');
           return s;
         }).join('');
 
@@ -1854,7 +1945,8 @@ ${sClose}
       showTikzApiPanel: true,
       batchProgress: null, // { current, total, statusText }
       testCompileResult: null, // { ok, type, content, message }
-      activePasteTargetHash: null
+      activePasteTargetHash: null,
+      tikzErrors: {} // { [hash]: string }
     };
 
     document.title = State.config.siteTitle || DEFAULT_CONFIG.siteTitle;
@@ -2293,6 +2385,7 @@ Theo định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.
     };
 
     window.compileSingleTikz = async function (hash, rawCode) {
+      delete State.tikzErrors[hash];
       showToast('Đang biên dịch hình TikZ sang SVG...', 'info');
       try {
         const res = await TikzEngine.compileAuto(rawCode, State.tikzApiConfig);
@@ -2309,7 +2402,30 @@ Theo định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.
         renderApp();
         showToast(`Đã đóng gói hình tĩnh thành công (${res.source})!`, 'success');
       } catch (err) {
+        State.tikzErrors[hash] = err.message;
+        renderApp();
         showToast('Biên dịch thất bại: ' + err.message, 'error');
+      }
+    };
+
+    window.compileTikzStripVietnamese = async function (hash, rawCode) {
+      delete State.tikzErrors[hash];
+      const stripped = TikzEngine.stripVietnameseDiacritics(rawCode);
+      showToast('Đang bỏ dấu tiếng Việt & thử biên dịch bằng TikZJax...', 'info');
+      try {
+        const res = await TikzEngine.compileViaTikzJaxHeadless(stripped, 30000);
+        State.teacherForm.tikzSvgs[hash] = {
+          type: res.type,
+          content: res.content,
+          source: 'tikzjax (không dấu)',
+          updatedAt: new Date().toISOString().slice(0, 10)
+        };
+        renderApp();
+        showToast('Đã biên dịch thành công bằng TikZJax (bỏ dấu tiếng Việt)!', 'success');
+      } catch (err) {
+        State.tikzErrors[hash] = 'Thử bỏ dấu TV vẫn thất bại: ' + err.message;
+        renderApp();
+        showToast('Không thể biên dịch bằng TikZJax. Thầy hãy Dán ảnh (Ctrl+V) hoặc dùng API TikZ2SVG.', 'error');
       }
     };
 
@@ -2336,6 +2452,7 @@ Theo định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.
       let failCount = 0;
       for (let i = 0; i < pending.length; i++) {
         const item = pending[i];
+        delete State.tikzErrors[item.hash];
         State.batchProgress = {
           current: i + 1,
           total: pending.length,
@@ -2355,6 +2472,7 @@ Theo định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.
           }
         } catch (err) {
           console.warn('Batch TikZ failed:', item.hash, err);
+          State.tikzErrors[item.hash] = err.message;
           failCount++;
         }
       }
@@ -2364,13 +2482,14 @@ Theo định lí Pythagore: $BC = \\sqrt{AB^2 + AC^2} = \\sqrt{3^2 + 4^2} = 5$.
       if (failCount === 0) {
         showToast(`Hoàn tất! Đã chuyển thành công ${okCount}/${pending.length} hình TikZ sang SVG tĩnh.`, 'success');
       } else {
-        showToast(`Xong: ${okCount} thành công, ${failCount} hình lỗi (thầy có thể Dán ảnh Ctrl+V hoặc tải .tex riêng).`, 'warning');
+        showToast(`Xong: ${okCount} thành công, ${failCount} hình cần xử lý thủ công (xem lý do dưới từng hình).`, 'warning');
       }
     };
 
     window.activateClipboardPasteForTikz = function (hash) {
       State.activePasteTargetHash = hash;
-      showToast('Đã sẵn sàng! Thầy hãy chụp hình (Win+Shift+S) rồi bấm Ctrl+V ngay bây giờ.', 'info');
+      renderApp();
+      showToast('Đã chọn khung dán! Thầy nhấn Ctrl+V ngay bây giờ để dán ảnh từ clipboard.', 'info');
     };
 
     window.uploadTikzImageFile = function (hash, file) {
@@ -3030,6 +3149,7 @@ ${rawCode}
                     <select onchange="updateTikzApiField('requestFormat', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white">
                       <option value="json_code_preamble" ${cfg.requestFormat === 'json_code_preamble' ? 'selected' : ''}>JSON { code, preamble }</option>
                       <option value="json_tikz" ${cfg.requestFormat === 'json_tikz' ? 'selected' : ''}>JSON { tikz, preamble }</option>
+                      <option value="json_latex" ${cfg.requestFormat === 'json_latex' ? 'selected' : ''}>JSON { latex, preamble }</option>
                       <option value="plain_text" ${cfg.requestFormat === 'plain_text' ? 'selected' : ''}>Plain text (raw TikZ)</option>
                     </select>
                   </div>
@@ -3220,7 +3340,7 @@ ${rawCode}
                     <div class="space-y-3 max-h-[650px] overflow-y-auto pr-1">
                       ${preview.map((q, idx) => {
                         const imgData = f.images[q.uid];
-                        const renderOpts = { tikzSvgs: f.tikzSvgs };
+                        const renderOpts = { tikzSvgs: f.tikzSvgs, isTeacherPreview: true };
                         return `
                           <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
                             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3242,6 +3362,9 @@ ${rawCode}
                               <div class="space-y-2 pt-2 border-t border-slate-200/80">
                                 ${q.tikzBlocks.map((b, bIdx) => {
                                   const isSaved = !!f.tikzSvgs[b.hash];
+                                  const analysis = TikzEngine.analyzeTikz(b.code);
+                                  const errMsg = State.tikzErrors[b.hash];
+                                  const isPasteActive = State.activePasteTargetHash === b.hash;
                                   const badge = b.isTkzTab
                                     ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">⚡ Bảng biến thiên nội bộ (0ms)</span>'
                                     : (isSaved
@@ -3249,22 +3372,36 @@ ${rawCode}
                                       : '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">⏳ Chưa đóng gói</span>');
                                   const encodedCode = encodeURIComponent(b.code);
                                   return `
-                                    <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                                      <div class="flex items-center gap-2">
-                                        <span class="text-xs font-bold text-slate-600">Hình TikZ #${bIdx + 1}:</span>
-                                        ${badge}
+                                    <div class="p-3 rounded-xl bg-white border border-slate-200 space-y-2">
+                                      <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2">
+                                          <span class="text-xs font-bold text-slate-600">Hình TikZ #${bIdx + 1}:</span>
+                                          ${badge}
+                                        </div>
+                                        ${!b.isTkzTab ? `
+                                          <div class="flex flex-wrap items-center gap-1.5">
+                                            <button type="button" onclick="compileSingleTikz('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold">Biên dịch SVG</button>
+                                            ${analysis.hasVietnamese && !analysis.hasUnsupportedPkg ? `<button type="button" onclick="compileTikzStripVietnamese('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 text-[11px] font-bold">Bỏ dấu TV & thử TikZJax</button>` : ''}
+                                            <label class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
+                                              <span>Tải PNG/SVG</span>
+                                              <input type="file" accept="image/*,.svg" class="hidden" onchange="uploadTikzImageFile('${b.hash}', this.files[0])" />
+                                            </label>
+                                            <button type="button" onclick="openPasteSvgModal('${b.hash}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Dán mã &lt;svg&gt;</button>
+                                            <button type="button" onclick="downloadStandaloneTikzTex('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Tải .tex</button>
+                                            ${isSaved ? `<button type="button" onclick="removeTikzStatic('${b.hash}')" class="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa SVG</button>` : ''}
+                                          </div>
+                                        ` : ''}
                                       </div>
+
                                       ${!b.isTkzTab ? `
-                                        <div class="flex flex-wrap items-center gap-1.5">
-                                          <button type="button" onclick="compileSingleTikz('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold">Biên dịch lại SVG</button>
-                                          <button type="button" onclick="activateClipboardPasteForTikz('${b.hash}')" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[11px] font-bold">Dán ảnh (Ctrl+V)</button>
-                                          <label class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold cursor-pointer">
-                                            <span>Tải PNG/SVG</span>
-                                            <input type="file" accept="image/*,.svg" class="hidden" onchange="uploadTikzImageFile('${b.hash}', this.files[0])" />
-                                          </label>
-                                          <button type="button" onclick="openPasteSvgModal('${b.hash}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Dán mã &lt;svg&gt;</button>
-                                          <button type="button" onclick="downloadStandaloneTikzTex('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Tải .tex</button>
-                                          ${isSaved ? `<button type="button" onclick="removeTikzStatic('${b.hash}')" class="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa SVG</button>` : ''}
+                                        <div onclick="activateClipboardPasteForTikz('${b.hash}')" class="cursor-pointer px-3 py-2 rounded-lg border-2 border-dashed text-xs font-medium text-center transition ${isPasteActive ? 'border-blue-600 bg-blue-50 text-blue-800 ring-2 ring-blue-200' : 'border-slate-300 bg-slate-50/70 text-slate-600 hover:border-blue-400 hover:bg-blue-50/40'}">
+                                          ${isPasteActive ? '📋 Đang chờ dán... Thầy nhấn <strong>Ctrl + V</strong> ngay bây giờ để dán ảnh chụp từ PDF!' : '📋 Click vào đây rồi nhấn <strong>Ctrl + V</strong> để dán ảnh chụp từ PDF siêu nhanh'}
+                                        </div>
+                                      ` : ''}
+
+                                      ${errMsg ? `
+                                        <div class="px-3 py-2 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-medium">
+                                          <strong>Chi tiết lỗi:</strong> ${escapeHtml(errMsg)}
                                         </div>
                                       ` : ''}
                                     </div>
