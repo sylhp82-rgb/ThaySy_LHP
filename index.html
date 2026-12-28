@@ -398,12 +398,22 @@
 </svg>`;
 
     const GRADE_FOLDERS = ['Toán 12', 'Toán 11', 'Toán 10'];
-    const EXAM_PERIODS = [
+    const BASE_PERIODS = [
       { key: 'GHK1', label: 'GHK1', fullLabel: 'Giữa học kỳ 1 (GHK1)' },
       { key: 'HK1',  label: 'HK1',  fullLabel: 'Học kỳ 1 (HK1)' },
       { key: 'GHK2', label: 'GHK2', fullLabel: 'Giữa học kỳ 2 (GHK2)' },
       { key: 'HK2',  label: 'HK2',  fullLabel: 'Học kỳ 2 (HK2)' }
     ];
+    const GRADE_12_EXTRA_PERIODS = [
+      { key: 'DGLN',      label: 'DGLN',      fullLabel: 'Đánh giá năng lực (DGLN)' },
+      { key: 'TN_THPTQG', label: 'TN_THPTQG', fullLabel: 'Tốt nghiệp THPT Quốc gia (TN_THPTQG)' }
+    ];
+    const EXAM_PERIODS = [...BASE_PERIODS, ...GRADE_12_EXTRA_PERIODS];
+
+    function getPeriodsForGrade(grade) {
+      if (grade === 'Tất cả') return EXAM_PERIODS;
+      return normalizeGrade(grade) === 'Toán 12' ? EXAM_PERIODS : BASE_PERIODS;
+    }
 
     function normalizeGrade(g) {
       const s = String(g || '').trim();
@@ -413,19 +423,22 @@
       return GRADE_FOLDERS.includes(s) ? s : 'Toán 12';
     }
 
-    function normalizePeriod(p) {
+    function normalizePeriod(p, grade = null) {
       const s = String(p || '').trim().toUpperCase();
-      if (['GHK1', 'HK1', 'GHK2', 'HK2'].includes(s)) return s;
+      const allowed = grade ? getPeriodsForGrade(grade).map(x => x.key) : EXAM_PERIODS.map(x => x.key);
+      if (allowed.includes(s)) return s;
       return 'GHK1';
     }
 
     function getPeriodBadgeClass(period) {
       switch (normalizePeriod(period)) {
-        case 'GHK1': return 'bg-sky-100 text-sky-800';
-        case 'HK1':  return 'bg-indigo-100 text-indigo-800';
-        case 'GHK2': return 'bg-amber-100 text-amber-800';
-        case 'HK2':  return 'bg-emerald-100 text-emerald-800';
-        default:     return 'bg-slate-100 text-slate-700';
+        case 'GHK1':      return 'bg-sky-100 text-sky-800';
+        case 'HK1':       return 'bg-indigo-100 text-indigo-800';
+        case 'GHK2':      return 'bg-amber-100 text-amber-800';
+        case 'HK2':       return 'bg-emerald-100 text-emerald-800';
+        case 'DGLN':      return 'bg-purple-100 text-purple-800';
+        case 'TN_THPTQG': return 'bg-rose-100 text-rose-800';
+        default:          return 'bg-slate-100 text-slate-700';
       }
     }
 
@@ -3285,11 +3298,11 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" onclick="State.topicPeriodFilter='Tất cả'; renderApp();" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${State.topicPeriodFilter === 'Tất cả' ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">Tất cả (${inGradeTopics.length})</button>
-                ${EXAM_PERIODS.map(p => {
+                ${getPeriodsForGrade(State.topicGradeFilter).map(p => {
                   const pCnt = inGradeTopics.filter(t => normalizePeriod(t.period) === p.key).length;
                   const active = State.topicPeriodFilter === p.key;
                   return `
-                    <button type="button" onclick="State.topicPeriodFilter='${p.key}'; renderApp();" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${active ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'}">${p.label} (${pCnt})</button>
+                    <button type="button" onclick="State.topicPeriodFilter='${p.key}'; renderApp();" title="${p.fullLabel}" class="px-3 py-1.5 rounded-lg text-xs font-bold transition ${active ? 'bg-indigo-600 text-white shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-700'}">${p.label} (${pCnt})</button>
                   `;
                 }).join('')}
               </div>
@@ -3443,14 +3456,14 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   }).join('')}
                 </div>
 
-                <!-- 4 mục theo 4 giai đoạn: GHK1, HK1, GHK2, HK2 -->
+                <!-- Các thư mục con theo giai đoạn (Toán 12 có thêm DGLN và TN_THPTQG) -->
                 <div class="pt-3 border-t border-slate-100">
-                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Giai đoạn trong ${escapeHtml(State.selectedExamGrade)}</div>
-                  <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Thư mục con trong ${escapeHtml(State.selectedExamGrade)}</div>
+                  <div class="flex flex-wrap gap-2">
                     <button type="button" onclick="selectExamFolder('${State.selectedExamGrade}', 'Tất cả')" class="px-3 py-2 rounded-xl text-xs font-bold border transition text-center ${State.selectedExamPeriod === 'Tất cả' ? 'bg-slate-800 text-white border-slate-800 shadow-xs' : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400'}">
                       Tất cả (${inGradeExams.length})
                     </button>
-                    ${EXAM_PERIODS.map(p => {
+                    ${getPeriodsForGrade(State.selectedExamGrade).map(p => {
                       const pCnt = inGradeExams.filter(e => normalizePeriod(e.period) === p.key).length;
                       const active = State.selectedExamPeriod === p.key;
                       return `
@@ -4225,14 +4238,14 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Thư mục khối lớp *</label>
-                    <select onchange="State.teacherForm.grade = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <select onchange="State.teacherForm.grade = this.value; State.teacherForm.period = normalizePeriod(State.teacherForm.period, this.value); renderApp();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
                       ${GRADE_FOLDERS.map(g => `<option value="${g}" ${normalizeGrade(f.grade) === g ? 'selected' : ''}>${g}</option>`).join('')}
                     </select>
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Giai đoạn (Thư mục con) *</label>
                     <select onchange="State.teacherForm.period = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-                      ${EXAM_PERIODS.map(p => `<option value="${p.key}" ${normalizePeriod(f.period) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
+                      ${getPeriodsForGrade(f.grade).map(p => `<option value="${p.key}" ${normalizePeriod(f.period, f.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
                     </select>
                   </div>
                   <div class="sm:col-span-2">
@@ -4345,11 +4358,11 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   <div class="space-y-2 pb-2 border-b border-slate-100">
                     <div class="flex flex-wrap gap-1">
                       ${['Tất cả', ...GRADE_FOLDERS].map(g => `
-                        <button type="button" onclick="State.teacherExamGradeFilter='${g}'; renderApp();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamGradeFilter === g ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g}</button>
+                        <button type="button" onclick="State.teacherExamGradeFilter='${g}'; if(State.teacherExamPeriodFilter!=='Tất cả' && !getPeriodsForGrade('${g}').some(p=>p.key===State.teacherExamPeriodFilter)) State.teacherExamPeriodFilter='Tất cả'; renderApp();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamGradeFilter === g ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g}</button>
                       `).join('')}
                     </div>
                     <div class="flex flex-wrap gap-1">
-                      ${['Tất cả', ...EXAM_PERIODS.map(p => p.key)].map(pk => `
+                      ${['Tất cả', ...getPeriodsForGrade(State.teacherExamGradeFilter).map(p => p.key)].map(pk => `
                         <button type="button" onclick="State.teacherExamPeriodFilter='${pk}'; renderApp();" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamPeriodFilter === pk ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${pk}</button>
                       `).join('')}
                     </div>
@@ -4402,14 +4415,14 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Thư mục khối lớp *</label>
-                    <select onchange="State.topicForm.grade = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
+                    <select onchange="State.topicForm.grade = this.value; State.topicForm.period = normalizePeriod(State.topicForm.period, this.value); renderApp();" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
                       ${GRADE_FOLDERS.map(g => `<option value="${g}" ${normalizeGrade(tf.grade) === g ? 'selected' : ''}>${g}</option>`).join('')}
                     </select>
                   </div>
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Giai đoạn *</label>
                     <select onchange="State.topicForm.period = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-                      ${EXAM_PERIODS.map(p => `<option value="${p.key}" ${normalizePeriod(tf.period) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
+                      ${getPeriodsForGrade(tf.grade).map(p => `<option value="${p.key}" ${normalizePeriod(tf.period, tf.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
                     </select>
                   </div>
                   <div class="sm:col-span-2">
