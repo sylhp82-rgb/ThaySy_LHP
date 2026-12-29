@@ -399,21 +399,25 @@
 
     const GRADE_FOLDERS = ['Toán 12', 'Toán 11', 'Toán 10'];
     const BASE_PERIODS = [
-      { key: 'GHK1', label: 'GHK1',       shortSub: 'Giữa học kỳ 1',   fullLabel: 'Giữa học kỳ 1 (GHK1)' },
-      { key: 'HK1',  label: 'HK1',        shortSub: 'Cuối học kỳ 1',   fullLabel: 'Học kỳ 1 (HK1)' },
-      { key: 'GHK2', label: 'GHK2',       shortSub: 'Giữa học kỳ 2',   fullLabel: 'Giữa học kỳ 2 (GHK2)' },
-      { key: 'HK2',  label: 'HK2',        shortSub: 'Cuối học kỳ 2',   fullLabel: 'Học kỳ 2 (HK2)' },
-      { key: 'BTVN', label: 'Phiếu BTVN', shortSub: 'Bài tập về nhà',  fullLabel: 'Phiếu bài tập về nhà (Phiếu BTVN)' }
+      { key: 'GHK1', label: 'GHK1', shortSub: 'Giữa học kỳ 1', fullLabel: 'Giữa học kỳ 1 (GHK1)' },
+      { key: 'HK1',  label: 'HK1',  shortSub: 'Cuối học kỳ 1', fullLabel: 'Học kỳ 1 (HK1)' },
+      { key: 'GHK2', label: 'GHK2', shortSub: 'Giữa học kỳ 2', fullLabel: 'Giữa học kỳ 2 (GHK2)' },
+      { key: 'HK2',  label: 'HK2',  shortSub: 'Cuối học kỳ 2', fullLabel: 'Học kỳ 2 (HK2)' }
     ];
     const GRADE_12_EXTRA_PERIODS = [
       { key: 'DGTD_NL',   label: 'DGTD&NL',   shortSub: 'Tư duy & Năng lực', fullLabel: 'Đánh giá tư duy & Năng lực (DGTD&NL)' },
       { key: 'TN_THPTQG', label: 'TN_THPTQG', shortSub: 'Tốt nghiệp THPT',   fullLabel: 'Tốt nghiệp THPT Quốc gia (TN_THPTQG)' }
     ];
-    const EXAM_PERIODS = [...BASE_PERIODS, ...GRADE_12_EXTRA_PERIODS];
+    const BTVN_PERIOD = {
+      key: 'BTVN', label: 'Phiếu BTVN', shortSub: 'Bài tập về nhà', fullLabel: 'Phiếu BTVN (Mục gốc Phiếu BTVN)'
+    };
+    const REGULAR_EXAM_PERIODS = [...BASE_PERIODS, ...GRADE_12_EXTRA_PERIODS];
+    const EXAM_PERIODS = [...REGULAR_EXAM_PERIODS, BTVN_PERIOD];
 
-    function getPeriodsForGrade(grade) {
-      if (grade === 'Tất cả') return EXAM_PERIODS;
-      return normalizeGrade(grade) === 'Toán 12' ? EXAM_PERIODS : BASE_PERIODS;
+    function getPeriodsForGrade(grade, includeBtvn = false) {
+      if (grade === 'Tất cả') return includeBtvn ? EXAM_PERIODS : REGULAR_EXAM_PERIODS;
+      const base = normalizeGrade(grade) === 'Toán 12' ? REGULAR_EXAM_PERIODS : BASE_PERIODS;
+      return includeBtvn ? [...base, BTVN_PERIOD] : base;
     }
 
     function normalizeGrade(g) {
@@ -428,7 +432,7 @@
       let s = String(p || '').trim().toUpperCase();
       if (s === 'DGLN' || s === 'DGNL' || s === 'DGTD&NL' || s === 'DGTD_NL' || s === 'ĐGTD&NL') s = 'DGTD_NL';
       if (s === 'BTVN' || s === 'PHIEU BTVN' || s === 'PHIẾU BTVN' || s === 'PHIEU_BTVN') s = 'BTVN';
-      const allowed = grade ? getPeriodsForGrade(grade).map(x => x.key) : EXAM_PERIODS.map(x => x.key);
+      const allowed = grade ? getPeriodsForGrade(grade, true).map(x => x.key) : EXAM_PERIODS.map(x => x.key);
       if (allowed.includes(s)) return s;
       return 'GHK1';
     }
@@ -2768,6 +2772,9 @@ ${sClose}
       selectedExamId: initialStore.exams[0]?.id || null,
       selectedExamGrade: 'Toán 12',
       selectedExamPeriod: 'Tất cả',
+      selectedBtvnGrade: 'Toán 12',
+      selectedBtvnExamId: null,
+      btvnSearch: '',
       studentName: '',
       studentClass: '',
       studentSchool: '',
@@ -3767,10 +3774,11 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
       const showTeacherNav = State.isTeacherAuthenticated || !State.config.hideTeacherButton;
       const isExamActive = State.mode === 'student' && State.studentTab === 'exam';
       const isTopicsActive = State.mode === 'student' && State.studentTab === 'topics';
+      const isBtvnActive = State.mode === 'student' && State.studentTab === 'btvn';
 
       return `
         <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 min-h-[4.5rem] py-2 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 min-w-0">
               <div onclick="handleLogoClick()" title="Hệ thống Luyện Đề Toán" class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center shadow-sm shrink-0 cursor-pointer select-none active:scale-95 transition">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -3783,23 +3791,49 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
               </div>
             </div>
 
-            <nav class="flex items-center gap-2 shrink-0">
-              <div class="flex items-center bg-slate-100 p-1 rounded-xl">
-                <button onclick="switchStudentTab('exam')" class="px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${isExamActive ? 'bg-white text-blue-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            <nav class="flex flex-wrap items-center gap-2 shrink-0">
+              <!-- Khung nổi bật 3 thư mục gốc -->
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-gradient-to-r from-slate-100 via-blue-50/60 to-amber-50/60 border-2 border-slate-200/90 shadow-inner">
+                <button type="button" onclick="switchStudentTab('exam')" class="px-3 sm:px-4 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold tracking-tight transition-all flex items-center gap-1.5 ${
+                  isExamActive
+                    ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white border-blue-700 shadow-md shadow-blue-600/25 ring-2 ring-blue-300/70 -translate-y-[1px]'
+                    : 'bg-white text-blue-800 border-blue-200 hover:border-blue-400 hover:bg-blue-50 shadow-xs'
+                }">
+                  <svg class="w-4 h-4 shrink-0 ${isExamActive ? 'text-white' : 'text-blue-600'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                   <span>Làm bài thi</span>
                 </button>
-                <button onclick="switchStudentTab('topics')" class="px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${isTopicsActive ? 'bg-white text-indigo-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+
+                <button type="button" onclick="switchStudentTab('topics')" class="px-3 sm:px-4 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold tracking-tight transition-all flex items-center gap-1.5 ${
+                  isTopicsActive
+                    ? 'bg-gradient-to-r from-violet-600 to-purple-700 text-white border-purple-800 shadow-md shadow-purple-600/25 ring-2 ring-purple-300/70 -translate-y-[1px]'
+                    : 'bg-white text-purple-800 border-purple-200 hover:border-purple-400 hover:bg-purple-50 shadow-xs'
+                }">
+                  <svg class="w-4 h-4 shrink-0 ${isTopicsActive ? 'text-white' : 'text-purple-600'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                   <span>Chuyên đề tự đọc</span>
                 </button>
-                ${showTeacherNav ? `
-                  <button onclick="switchMode('teacher')" class="px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${State.mode === 'teacher' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
-                    <span class="hidden md:inline">Quản lý & Nhập LaTeX</span>
-                    <span class="md:hidden">GV</span>
-                  </button>
-                ` : ''}
+
+                <button type="button" onclick="switchStudentTab('btvn')" class="px-3 sm:px-4 py-2 rounded-xl border-2 text-xs sm:text-sm font-extrabold tracking-tight transition-all flex items-center gap-1.5 ${
+                  isBtvnActive
+                    ? 'bg-gradient-to-r from-amber-500 to-orange-600 text-white border-orange-700 shadow-md shadow-orange-500/25 ring-2 ring-amber-300/80 -translate-y-[1px]'
+                    : 'bg-white text-orange-800 border-orange-200 hover:border-orange-400 hover:bg-orange-50 shadow-xs'
+                }">
+                  <svg class="w-4 h-4 shrink-0 ${isBtvnActive ? 'text-white' : 'text-orange-600'}" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                  <span>Phiếu BTVN</span>
+                </button>
               </div>
+
+              ${showTeacherNav ? `
+                <button type="button" onclick="switchMode('teacher')" class="px-3 sm:px-3.5 py-2 rounded-xl border-2 text-xs sm:text-sm font-bold transition flex items-center gap-1.5 ${
+                  State.mode === 'teacher'
+                    ? 'bg-emerald-600 text-white border-emerald-700 shadow-sm'
+                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                }">
+                  <span class="hidden md:inline">Quản lý & Nhập LaTeX</span>
+                  <span class="md:hidden">GV</span>
+                </button>
+              ` : ''}
               ${State.isTeacherAuthenticated ? `
-                <button onclick="logoutTeacher()" title="Khóa chế độ Giáo viên" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition flex items-center gap-1">
+                <button type="button" onclick="logoutTeacher()" title="Khóa chế độ Giáo viên" class="px-2.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold transition flex items-center gap-1">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                   <span class="hidden lg:inline">Khóa</span>
                 </button>
@@ -3812,13 +3846,14 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
 
     function renderTopicsListScreen() {
       const q = (State.topicSearch || '').trim().toLowerCase();
-      const inGradeTopics = State.topics.filter(t => normalizeGrade(t.grade) === State.topicGradeFilter);
+      const regularTopics = State.topics.filter(t => normalizePeriod(t.period) !== 'BTVN');
+      const inGradeTopics = regularTopics.filter(t => normalizeGrade(t.grade) === State.topicGradeFilter);
       const filtered = inGradeTopics.filter(t => {
         const matchPeriod = State.topicPeriodFilter === 'Tất cả' || normalizePeriod(t.period) === State.topicPeriodFilter;
         const matchSearch = !q || (t.title || '').toLowerCase().includes(q) || (t.chapter || '').toLowerCase().includes(q) || (t.summary || '').toLowerCase().includes(q);
         return matchPeriod && matchSearch;
       });
-      const readCount = State.topics.filter(t => !!State.readTopics[t.id]).length;
+      const readCount = regularTopics.filter(t => !!State.readTopics[t.id]).length;
 
       return `
         <main class="max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
@@ -3831,7 +3866,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
               </div>
               <div class="bg-white/15 rounded-2xl px-5 py-3.5 text-center shrink-0">
                 <div class="text-xs font-semibold text-indigo-100 uppercase">Tiến độ tự học</div>
-                <div class="text-2xl font-extrabold mt-0.5">${readCount} / ${State.topics.length}</div>
+                <div class="text-2xl font-extrabold mt-0.5">${readCount} / ${regularTopics.length}</div>
                 <div class="text-[11px] text-indigo-100">chuyên đề đã đọc</div>
               </div>
             </div>
@@ -3848,7 +3883,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               ${GRADE_FOLDERS.map(g => {
-                const cnt = State.topics.filter(t => normalizeGrade(t.grade) === g).length;
+                const cnt = regularTopics.filter(t => normalizeGrade(t.grade) === g).length;
                 return renderGradeFolderCard(g, cnt, 'chuyên đề', State.topicGradeFilter === g, `State.topicGradeFilter='${g}'; State.topicPeriodFilter='Tất cả'; renderApp();`);
               }).join('')}
             </div>
@@ -4025,7 +4060,8 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
     }
 
     function renderStudentSelectScreen() {
-      const inGradeExams = State.exams.filter(e => normalizeGrade(e.grade) === State.selectedExamGrade);
+      const regularExams = State.exams.filter(e => normalizePeriod(e.period) !== 'BTVN');
+      const inGradeExams = regularExams.filter(e => normalizeGrade(e.grade) === State.selectedExamGrade);
       const filteredExams = inGradeExams.filter(e => State.selectedExamPeriod === 'Tất cả' || normalizePeriod(e.period) === State.selectedExamPeriod);
 
       if (filteredExams.length > 0 && !filteredExams.some(e => e.id === State.selectedExamId)) {
@@ -4041,7 +4077,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
           <div class="bg-gradient-to-r from-blue-700 via-blue-600 to-indigo-700 rounded-2xl p-6 sm:p-8 text-white shadow-lg mb-8">
             <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-semibold tracking-wide uppercase mb-3">Chuẩn cấu trúc Bộ GD&ĐT 2025</span>
             <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">Phòng Thi Trực Tuyến Môn Toán</h2>
-            <p class="text-blue-100 text-sm sm:text-base max-w-2xl">Chọn thư mục khối lớp (Toán 12, Toán 11, Toán 10) và phân loại ôn tập (GHK1, HK1, GHK2, HK2, Phiếu BTVN, DGTD&amp;NL, TN_THPTQG) để làm bài thi thử trực tuyến.</p>
+            <p class="text-blue-100 text-sm sm:text-base max-w-2xl">Chọn thư mục khối lớp (Toán 12, Toán 11, Toán 10) và phân loại ôn tập (GHK1, HK1, GHK2, HK2, DGTD&amp;NL, TN_THPTQG) để làm bài thi thử trực tuyến.</p>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -4051,7 +4087,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Thư mục khối lớp</div>
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   ${GRADE_FOLDERS.map(g => {
-                    const cnt = State.exams.filter(e => normalizeGrade(e.grade) === g).length;
+                    const cnt = regularExams.filter(e => normalizeGrade(e.grade) === g).length;
                     return renderGradeFolderCard(g, cnt, 'đề thi', State.selectedExamGrade === g, `selectExamFolder('${g}', 'Tất cả')`);
                   }).join('')}
                 </div>
@@ -4140,6 +4176,167 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                 </div>
                 <button ${State.selectedExamId ? `onclick="startExam('${State.selectedExamId}')"` : 'disabled'} class="w-full mt-2 py-3.5 px-5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 disabled:cursor-not-allowed active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-blue-600/20 transition flex items-center justify-center gap-2">
                   <span>Bắt đầu làm bài</span>
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+      `;
+    }
+
+    function renderBtvnScreen() {
+      const q = (State.btvnSearch || '').trim().toLowerCase();
+      const btvnExamsAll = State.exams.filter(e => normalizePeriod(e.period) === 'BTVN');
+      const btvnTopicsAll = State.topics.filter(t => normalizePeriod(t.period) === 'BTVN');
+
+      const gradeBtvnExams = btvnExamsAll.filter(e =>
+        normalizeGrade(e.grade) === State.selectedBtvnGrade &&
+        (!q || (e.title || '').toLowerCase().includes(q))
+      );
+      const gradeBtvnTopics = btvnTopicsAll.filter(t =>
+        normalizeGrade(t.grade) === State.selectedBtvnGrade &&
+        (!q || (t.title || '').toLowerCase().includes(q) || (t.chapter || '').toLowerCase().includes(q) || (t.summary || '').toLowerCase().includes(q))
+      );
+
+      if (gradeBtvnExams.length > 0 && !gradeBtvnExams.some(e => e.id === State.selectedBtvnExamId)) {
+        State.selectedBtvnExamId = gradeBtvnExams[0].id;
+      } else if (gradeBtvnExams.length === 0) {
+        State.selectedBtvnExamId = null;
+      }
+
+      const totalInGrade = gradeBtvnExams.length + gradeBtvnTopics.length;
+      const req = !!State.config.requireStudentInfo;
+
+      return `
+        <main class="max-w-6xl mx-auto w-full px-4 sm:px-6 py-8">
+          <div class="bg-gradient-to-r from-amber-600 via-orange-600 to-rose-600 rounded-2xl p-6 sm:p-8 text-white shadow-lg mb-8">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <span class="inline-block px-3 py-1 rounded-full bg-white/15 text-xs font-semibold tracking-wide uppercase mb-3">Rèn luyện hằng ngày • Tự chấm & Nộp điểm</span>
+                <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">Kho Phiếu Bài Tập Về Nhà (Phiếu BTVN)</h2>
+                <p class="text-amber-50 text-sm sm:text-base max-w-2xl">Chọn khối lớp (Toán 12, Toán 11, Toán 10) để làm các phiếu bài tập về nhà trực tuyến, xem đáp án chi tiết hoặc nộp điểm cho giáo viên.</p>
+              </div>
+              <div class="bg-white/15 rounded-2xl px-5 py-3.5 text-center shrink-0">
+                <div class="text-xs font-semibold text-amber-100 uppercase">Tổng số phiếu</div>
+                <div class="text-2xl font-extrabold mt-0.5">${btvnExamsAll.length + btvnTopicsAll.length}</div>
+                <div class="text-[11px] text-amber-100">phiếu BTVN</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 space-y-4">
+              <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-xs space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="text-xs font-bold uppercase tracking-wider text-slate-400">Thư mục khối lớp</div>
+                  <div class="relative w-full sm:w-64">
+                    <input type="text" value="${escapeHtml(State.btvnSearch)}" oninput="State.btvnSearch = this.value; renderApp();" placeholder="Tìm tên phiếu BTVN..." class="w-full pl-9 pr-4 py-1.5 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  ${GRADE_FOLDERS.map(g => {
+                    const cnt = btvnExamsAll.filter(e => normalizeGrade(e.grade) === g).length
+                              + btvnTopicsAll.filter(t => normalizeGrade(t.grade) === g).length;
+                    return renderGradeFolderCard(g, cnt, 'phiếu BTVN', State.selectedBtvnGrade === g, `selectBtvnGrade('${g}')`);
+                  }).join('')}
+                </div>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500">
+                  Phiếu BTVN • ${escapeHtml(State.selectedBtvnGrade)} (${totalInGrade})
+                </h3>
+              </div>
+
+              ${totalInGrade === 0 ? `
+                <div class="bg-white rounded-2xl p-8 border border-dashed border-orange-300 text-center space-y-2">
+                  <div class="text-2xl">📋</div>
+                  <div class="text-sm font-bold text-slate-700">Chưa có Phiếu BTVN nào trong thư mục ${escapeHtml(State.selectedBtvnGrade)}</div>
+                  <p class="text-xs text-slate-500">Hãy chọn khối lớp khác ở phía trên, hoặc Giáo viên vào mục Quản lý → chọn phân loại <strong>Phiếu BTVN</strong> để thêm phiếu mới.</p>
+                </div>
+              ` : `
+                ${gradeBtvnExams.map(exam => {
+                  const qs = LatexParser.parse(exam.latex);
+                  const c1 = qs.filter(q => q.type === 'mcq').length;
+                  const c2 = qs.filter(q => q.type === 'tf').length;
+                  const c3 = qs.filter(q => q.type === 'short').length;
+                  const isSelected = exam.id === State.selectedBtvnExamId;
+                  return `
+                    <div onclick="selectBtvnExam('${exam.id}')" class="cursor-pointer bg-white rounded-2xl p-5 border-2 transition-all ${isSelected ? 'border-orange-500 ring-4 ring-orange-100 shadow-sm' : 'border-slate-200 hover:border-orange-300'}">
+                      <div class="flex items-start justify-between gap-3">
+                        <div>
+                          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-800">Phiếu BTVN</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-700">${escapeHtml(normalizeGrade(exam.grade))}</span>
+                            <span class="text-xs text-slate-500 font-medium">${exam.duration} phút • Nộp bài chấm điểm</span>
+                          </div>
+                          <h4 class="text-base font-bold text-slate-900">${escapeHtml(exam.title)}</h4>
+                        </div>
+                        <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-1 ${isSelected ? 'border-orange-600 bg-orange-600' : 'border-slate-300'}">
+                          ${isSelected ? '<div class="w-2 h-2 rounded-full bg-white"></div>' : ''}
+                        </div>
+                      </div>
+                      <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-100">Phần I: <strong>${c1}</strong> câu</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-100">Phần II: <strong>${c2}</strong> câu</span>
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-100">Phần III: <strong>${c3}</strong> câu</span>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+
+                ${gradeBtvnTopics.map(tp => {
+                  const isRead = !!State.readTopics[tp.id];
+                  return `
+                    <article onclick="openTopicReader('${tp.id}')" class="cursor-pointer bg-white rounded-2xl p-5 border-2 border-slate-200 hover:border-amber-400 hover:shadow-md transition">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="flex flex-wrap items-center gap-2 mb-1.5">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Phiếu BTVN • Tự luyện</span>
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">${escapeHtml(normalizeGrade(tp.grade))}</span>
+                            ${isRead ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">✓ Đã hoàn thành</span>' : ''}
+                          </div>
+                          ${tp.chapter ? `<div class="text-xs font-semibold text-slate-500 mb-0.5">${escapeHtml(tp.chapter)}</div>` : ''}
+                          <h4 class="text-base font-bold text-slate-900">${escapeHtml(tp.title)}</h4>
+                          ${tp.summary ? `<p class="text-xs text-slate-600 mt-1 line-clamp-2">${escapeHtml(tp.summary)}</p>` : ''}
+                        </div>
+                        <span class="px-3 py-1.5 rounded-xl bg-orange-50 text-orange-700 text-xs font-extrabold shrink-0">Mở phiếu &rarr;</span>
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
+              `}
+            </div>
+
+            <div class="bg-white rounded-2xl p-6 border border-slate-200 shadow-xs h-fit sticky top-24">
+              <h3 class="text-base font-bold text-slate-900 mb-4">Thông tin học sinh & Làm Phiếu BTVN</h3>
+              <div class="space-y-4">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Họ và tên ${req ? '<span class="text-rose-600">* (bắt buộc)</span>' : '(không bắt buộc)'}</label>
+                  <input type="text" value="${escapeHtml(State.studentName)}" oninput="State.studentName = this.value" placeholder="VD: Nguyễn Văn An" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Lớp ${req ? '<span class="text-rose-600">* (bắt buộc)</span>' : '(không bắt buộc)'}</label>
+                  <input type="text" value="${escapeHtml(State.studentClass)}" oninput="State.studentClass = this.value" placeholder="VD: 12A1" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1.5">Trường THPT ${req ? '<span class="text-rose-600">* (bắt buộc)</span>' : '(không bắt buộc)'}</label>
+                  <input type="text" value="${escapeHtml(State.studentSchool)}" oninput="State.studentSchool = this.value" placeholder="VD: THPT Lê Hồng Phong" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500" />
+                </div>
+                <div class="pt-2 space-y-3 border-t border-slate-100">
+                  <label class="flex items-center justify-between cursor-pointer">
+                    <span class="text-sm font-medium text-slate-700">Trộn câu hỏi & đáp án</span>
+                    <input type="checkbox" ${State.shuffleEnabled ? 'checked' : ''} onchange="State.shuffleEnabled = this.checked" class="w-4 h-4 accent-orange-600 rounded" />
+                  </label>
+                  <label class="flex items-center justify-between cursor-pointer">
+                    <span class="text-sm font-medium text-slate-700">Đồng hồ đếm ngược</span>
+                    <input type="checkbox" ${State.timerEnabled ? 'checked' : ''} onchange="State.timerEnabled = this.checked" class="w-4 h-4 accent-orange-600 rounded" />
+                  </label>
+                </div>
+                <button ${State.selectedBtvnExamId ? `onclick="startExam('${State.selectedBtvnExamId}')"` : 'disabled'} class="w-full mt-2 py-3.5 px-5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700 disabled:from-slate-300 disabled:to-slate-300 disabled:cursor-not-allowed active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-orange-500/20 transition flex items-center justify-center gap-2">
+                  <span>Bắt đầu làm Phiếu BTVN</span>
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
                 </button>
               </div>
@@ -4774,7 +4971,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <h2 class="text-lg font-extrabold flex items-center gap-2 flex-wrap">
-                  <span>Xuất bản lên GitHub Pages</span><span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 font-mono text-[11px]">v7.3</span>
+                  <span>Xuất bản lên GitHub Pages</span><span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 font-mono text-[11px]">v7.4</span>
                   ${isGitHubConfigured()
                     ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold">✓ Kết nối: ${escapeHtml(State.githubConfig.owner)}/${escapeHtml(State.githubConfig.repo)} ${State.githubConfig.autoPushOnSave ? '• Tự động đẩy: BẬT' : ''}</span>`
                     : `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold">Chưa cấu hình đẩy GitHub tự động</span>`
@@ -4838,7 +5035,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Giai đoạn (Thư mục con) *</label>
                     <select onchange="State.teacherForm.period = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-                      ${getPeriodsForGrade(f.grade).map(p => `<option value="${p.key}" ${normalizePeriod(f.period, f.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
+                      ${getPeriodsForGrade(f.grade, true).map(p => `<option value="${p.key}" ${normalizePeriod(f.period, f.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
                     </select>
                   </div>
                   <div class="sm:col-span-2">
@@ -4951,11 +5148,11 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   <div class="space-y-2 pb-2 border-b border-slate-100">
                     <div class="flex flex-wrap gap-1">
                       ${['Tất cả', ...GRADE_FOLDERS].map(g => `
-                        <button type="button" onclick="State.teacherExamGradeFilter='${g}'; if(State.teacherExamPeriodFilter!=='Tất cả' && !getPeriodsForGrade('${g}').some(p=>p.key===State.teacherExamPeriodFilter)) State.teacherExamPeriodFilter='Tất cả'; renderApp();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamGradeFilter === g ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g}</button>
+                        <button type="button" onclick="State.teacherExamGradeFilter='${g}'; if(State.teacherExamPeriodFilter!=='Tất cả' && !getPeriodsForGrade('${g}', true).some(p=>p.key===State.teacherExamPeriodFilter)) State.teacherExamPeriodFilter='Tất cả'; renderApp();" class="px-2.5 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamGradeFilter === g ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${g}</button>
                       `).join('')}
                     </div>
                     <div class="flex flex-wrap gap-1">
-                      ${['Tất cả', ...getPeriodsForGrade(State.teacherExamGradeFilter).map(p => p.key)].map(pk => `
+                      ${['Tất cả', ...getPeriodsForGrade(State.teacherExamGradeFilter, true).map(p => p.key)].map(pk => `
                         <button type="button" onclick="State.teacherExamPeriodFilter='${pk}'; renderApp();" class="px-2 py-1 rounded-lg text-[11px] font-bold transition ${State.teacherExamPeriodFilter === pk ? 'bg-slate-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">${escapeHtml(getPeriodLabel(pk))}</button>
                       `).join('')}
                     </div>
@@ -4983,7 +5180,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                             <div class="text-sm font-bold text-slate-900 leading-snug mb-2.5">${escapeHtml(ex.title)}</div>
                             <div class="flex flex-wrap items-center gap-1.5">
                               <button type="button" onclick="editTeacherExam('${ex.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">Sửa</button>
-                              <button type="button" onclick="State.mode='student'; State.studentTab='exam'; startExam('${ex.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Thi thử</button>
+                              <button type="button" onclick="State.mode='student'; State.studentTab=(normalizePeriod('${per}')==='BTVN'?'btvn':'exam'); startExam('${ex.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Thi thử</button>
                               <button type="button" onclick="deleteTeacherExam('${ex.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold ml-auto">Xóa</button>
                             </div>
                           </div>
@@ -5015,7 +5212,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                   <div>
                     <label class="block text-xs font-bold text-slate-600 mb-1.5">Giai đoạn *</label>
                     <select onchange="State.topicForm.period = this.value" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm bg-white">
-                      ${getPeriodsForGrade(tf.grade).map(p => `<option value="${p.key}" ${normalizePeriod(tf.period, tf.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
+                      ${getPeriodsForGrade(tf.grade, true).map(p => `<option value="${p.key}" ${normalizePeriod(tf.period, tf.grade) === p.key ? 'selected' : ''}>${p.fullLabel}</option>`).join('')}
                     </select>
                   </div>
                   <div class="sm:col-span-2">
@@ -5091,7 +5288,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                           <div class="text-sm font-bold text-slate-900 leading-snug mb-2.5">${escapeHtml(tp.title)}</div>
                           <div class="flex flex-wrap items-center gap-1.5">
                             <button type="button" onclick="editTeacherTopic('${tp.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Sửa</button>
-                            <button type="button" onclick="State.mode='student'; State.studentTab='topics'; openTopicReader('${tp.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Đọc thử</button>
+                            <button type="button" onclick="State.mode='student'; State.studentTab=(normalizePeriod('${normalizePeriod(tp.period)}')==='BTVN'?'btvn':'topics'); openTopicReader('${tp.id}');" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold">Đọc thử</button>
                             <button type="button" onclick="deleteTeacherTopic('${tp.id}')" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold ml-auto">Xóa</button>
                           </div>
                         </div>
@@ -5159,9 +5356,9 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
     };
 
     window.switchStudentTab = function (tab) {
-      if (State.mode === 'student' && State.studentView === 'taking' && tab !== 'exam') {
+      if (State.mode === 'student' && State.studentView === 'taking') {
         showModal({
-          title: 'Rời khỏi bài thi đang làm?',
+          title: 'Rời khỏi bài làm hiện tại?',
           message: 'Tiến trình làm bài hiện tại sẽ không được lưu nếu bạn chuyển sang mục khác.',
           confirmText: 'Chuyển mục',
           danger: true,
@@ -5176,8 +5373,9 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
         return;
       }
       State.mode = 'student';
+      State.studentView = 'select';
       State.studentTab = tab;
-      if (tab === 'topics') State.activeTopicId = null;
+      State.activeTopicId = null;
       renderApp();
     };
 
@@ -5185,10 +5383,26 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
       State.selectedExamGrade = grade;
       State.selectedExamPeriod = period;
       const matching = State.exams.filter(e =>
+        normalizePeriod(e.period) !== 'BTVN' &&
         normalizeGrade(e.grade) === grade &&
         (period === 'Tất cả' || normalizePeriod(e.period) === period)
       );
       State.selectedExamId = matching[0]?.id || null;
+      renderApp();
+    };
+
+    window.selectBtvnGrade = function (grade) {
+      State.selectedBtvnGrade = grade;
+      const matching = State.exams.filter(e =>
+        normalizePeriod(e.period) === 'BTVN' &&
+        normalizeGrade(e.grade) === grade
+      );
+      State.selectedBtvnExamId = matching[0]?.id || null;
+      renderApp();
+    };
+
+    window.selectBtvnExam = function (examId) {
+      State.selectedBtvnExamId = examId;
       renderApp();
     };
 
@@ -5621,7 +5835,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
       return `
         <footer class="no-print mt-auto py-5 border-t border-slate-200 bg-white/80 text-center text-xs text-slate-500">
           <div class="max-w-7xl mx-auto px-4">
-            ${escapeHtml(State.config.siteTitle)} • Hệ thống ôn luyện Toán THPT chuẩn cấu trúc 2025 • <span class="font-mono text-[11px] text-slate-400">v7.3</span>
+            ${escapeHtml(State.config.siteTitle)} • Hệ thống ôn luyện Toán THPT chuẩn cấu trúc 2025 • <span class="font-mono text-[11px] text-slate-400">v7.4</span>
           </div>
         </footer>
       `;
@@ -5635,12 +5849,16 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
         let mainContent = '';
         if (State.mode === 'teacher') {
           mainContent = renderTeacherMode();
+        } else if (State.studentView === 'taking' || State.studentView === 'review') {
+          mainContent = renderExamWorkspace();
+        } else if (State.activeTopicId) {
+          mainContent = renderTopicReaderScreen();
         } else if (State.studentTab === 'topics') {
-          mainContent = State.activeTopicId ? renderTopicReaderScreen() : renderTopicsListScreen();
+          mainContent = renderTopicsListScreen();
+        } else if (State.studentTab === 'btvn') {
+          mainContent = renderBtvnScreen();
         } else {
-          mainContent = (State.studentView === 'taking' || State.studentView === 'review')
-            ? renderExamWorkspace()
-            : renderStudentSelectScreen();
+          mainContent = renderStudentSelectScreen();
         }
 
         root.innerHTML = renderNavbar() + mainContent + renderFooter();
