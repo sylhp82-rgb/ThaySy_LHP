@@ -1489,6 +1489,300 @@ $$d(O, (P)) = \\frac{|2\\cdot 0 + 0 - 2\\cdot 0 + 6|}{\\sqrt{2^2 + 1^2 + (-2)^2}
         }
       },
 
+      CUSTOM_TIKZ_COLORS: {
+        mainblue:   { hex: '#1d4ed8', tikz: 'blue!75!black' },
+        subblue:    { hex: '#eff6ff', tikz: 'blue!10!white' },
+        mainred:    { hex: '#b91c1c', tikz: 'red!75!black' },
+        subred:     { hex: '#fef2f2', tikz: 'red!10!white' },
+        maingreen:  { hex: '#15803d', tikz: 'green!55!black' },
+        subgreen:   { hex: '#f0fdf4', tikz: 'green!10!white' },
+        mainorange: { hex: '#c2410c', tikz: 'orange!85!black' },
+        suborange:  { hex: '#fff7ed', tikz: 'orange!12!white' },
+        mainpurple: { hex: '#6d28d9', tikz: 'purple!75!black' },
+        subpurple:  { hex: '#f5f3ff', tikz: 'purple!10!white' },
+        darkblue:   { hex: '#1e3a8a', tikz: 'blue!60!black' },
+        lightblue:  { hex: '#dbeafe', tikz: 'blue!15!white' },
+        darkgreen:  { hex: '#14532d', tikz: 'green!50!black' },
+        lightgreen: { hex: '#dcfce7', tikz: 'green!15!white' },
+        darkred:    { hex: '#991b1b', tikz: 'red!60!black' },
+        lightred:   { hex: '#fee2e2', tikz: 'red!15!white' },
+        navy:       { hex: '#1e3a8a', tikz: 'blue!50!black' },
+        indigo:     { hex: '#4338ca', tikz: 'blue!65!purple' },
+        emerald:    { hex: '#047857', tikz: 'green!65!teal' },
+        amber:      { hex: '#b45309', tikz: 'orange!80!yellow' },
+        rose:       { hex: '#be123c', tikz: 'red!75!magenta' },
+        slate:      { hex: '#475569', tikz: 'gray!65!black' },
+        primary:    { hex: '#1d4ed8', tikz: 'blue!75!black' },
+        secondary:  { hex: '#eff6ff', tikz: 'blue!12!white' },
+        accent:     { hex: '#ea580c', tikz: 'orange!85!black' },
+        myblue:     { hex: '#1d4ed8', tikz: 'blue!75!black' },
+        myred:      { hex: '#b91c1c', tikz: 'red!75!black' },
+        mygreen:    { hex: '#15803d', tikz: 'green!55!black' }
+      },
+
+      STD_CSS_COLORS: {
+        black: '#0f172a', white: '#ffffff', red: '#dc2626', blue: '#2563eb', green: '#16a34a',
+        cyan: '#0891b2', magenta: '#c026d3', yellow: '#eab308', gray: '#64748b', grey: '#64748b',
+        darkgray: '#334155', lightgray: '#cbd5e1', brown: '#92400e', lime: '#65a30d',
+        olive: '#4d7c0f', orange: '#ea580c', pink: '#db2777', purple: '#7e22ce',
+        teal: '#0d9488', violet: '#7c3aed'
+      },
+
+      resolveCssColor(token) {
+        if (!token) return null;
+        const clean = String(token).trim().toLowerCase();
+        if (!clean || clean === 'none') return clean === 'none' ? 'none' : null;
+        if (this.CUSTOM_TIKZ_COLORS[clean]) return this.CUSTOM_TIKZ_COLORS[clean].hex;
+        if (this.STD_CSS_COLORS[clean]) return this.STD_CSS_COLORS[clean];
+        // Support simple tint like blue!15 or blue!70!black
+        if (clean.includes('!')) {
+          const parts = clean.split('!').map(x => x.trim());
+          const baseHex = this.resolveCssColor(parts[0]);
+          const pct = parseFloat(parts[1]);
+          const mixHex = parts[2] ? this.resolveCssColor(parts[2]) : '#ffffff';
+          if (baseHex && baseHex.startsWith('#') && !Number.isNaN(pct) && mixHex && mixHex.startsWith('#')) {
+            const p = Math.min(Math.max(pct, 0), 100) / 100;
+            const parseHex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+            const c1 = parseHex(baseHex), c2 = parseHex(mixHex);
+            const mix = [0, 1, 2].map(i => Math.round(c1[i] * p + c2[i] * (1 - p)));
+            return '#' + mix.map(v => v.toString(16).padStart(2, '0')).join('');
+          }
+        }
+        return null;
+      },
+
+      parseSimpleTikzOptions(optStr) {
+        const res = {
+          color: null, fill: null, draw: null, strokeWidth: 1.3,
+          dashed: false, dotted: false, doubleLine: false,
+          arrowEnd: false, arrowStart: false, pos: 'center'
+        };
+        if (!optStr) return res;
+        const tokens = this.splitTopLevelComma(optStr);
+        for (const rawTok of tokens) {
+          const tok = rawTok.trim();
+          if (!tok) continue;
+          const lower = tok.toLowerCase();
+          if (lower === 'thick') res.strokeWidth = 1.9;
+          else if (lower === 'very thick') res.strokeWidth = 2.4;
+          else if (lower === 'ultra thick') res.strokeWidth = 3.0;
+          else if (lower === 'semithick') res.strokeWidth = 1.5;
+          else if (lower === 'thin') res.strokeWidth = 1.0;
+          else if (lower === 'dashed' || lower === 'densely dashed' || lower === 'loosely dashed') res.dashed = true;
+          else if (lower === 'dotted' || lower === 'densely dotted') res.dotted = true;
+          else if (lower === 'double') res.doubleLine = true;
+          else if (tok === '->' || /-\s*\{?(?:stealth|latex)/i.test(tok)) res.arrowEnd = true;
+          else if (tok === '<-' || /\{?(?:stealth|latex)[^-]*-/i.test(tok)) res.arrowStart = true;
+          else if (tok === '<->' || /\{?(?:stealth|latex)[^-]*-\s*\{?(?:stealth|latex)/i.test(tok)) { res.arrowStart = true; res.arrowEnd = true; }
+          else if (lower === 'above' || lower === 'below' || lower === 'left' || lower === 'right' || lower === 'above left' || lower === 'above right' || lower === 'below left' || lower === 'below right') {
+            res.pos = lower;
+          } else if (lower.startsWith('fill=')) {
+            const c = this.resolveCssColor(tok.slice(5));
+            if (c) res.fill = c;
+          } else if (lower.startsWith('draw=')) {
+            const c = this.resolveCssColor(tok.slice(5));
+            if (c) res.draw = c;
+          } else if (lower.startsWith('text=')) {
+            const c = this.resolveCssColor(tok.slice(5));
+            if (c) res.color = c;
+          } else if (lower.startsWith('color=')) {
+            const c = this.resolveCssColor(tok.slice(6));
+            if (c) res.color = c;
+          } else if (lower.startsWith('line width=')) {
+            const m = tok.match(/([0-9.]+)/);
+            if (m) res.strokeWidth = Math.min(Math.max(parseFloat(m[1]) * 1.3, 0.8), 5);
+          } else if (!tok.includes('=')) {
+            const c = this.resolveCssColor(tok);
+            if (c) res.color = c;
+          }
+        }
+        return res;
+      },
+
+      /**
+       * Tier 1.5 Native Fast Renderer (0ms, zero network, real MathJax labels):
+       * Renders pure coordinate TikZ diagrams/tables composed strictly of \fill, \draw rectangle/lines, and \node at (x,y).
+       */
+      renderSimpleTikzTable(rawCode) {
+        try {
+          const mEnv = String(rawCode || '').match(/\\begin\{tikzpicture\}(?:\[([^\]]*)\])?([\s\S]*?)\\end\{tikzpicture\}/);
+          if (!mEnv) return null;
+          const body = mEnv[2].trim();
+          if (!body) return null;
+
+          // Bail out immediately if advanced TikZ macros/plots/loops/variables are used
+          if (/\\(?:coordinate|foreach|tkz|pgf|addplot|path|clip|shade|scope|def|newcommand|let|matrix)\b|\b(?:plot|arc|circle|ellipse|controls|to\[|edge|sin|cos|tan)\b|\$\s*\(/.test(body)) {
+            return null;
+          }
+
+          // Split statements by top-level ';'
+          const stmts = [];
+          let cur = '', depth = 0, inMath = false;
+          for (let i = 0; i < body.length; i++) {
+            const ch = body[i];
+            const esc = i > 0 && body[i - 1] === '\\' && (i < 2 || body[i - 2] !== '\\');
+            if (!esc) {
+              if (ch === '$') inMath = !inMath;
+              else if (ch === '{') depth++;
+              else if (ch === '}' && depth > 0) depth--;
+            }
+            if (ch === ';' && depth === 0 && !inMath) {
+              if (cur.trim()) stmts.push(cur.trim());
+              cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+          if (cur.trim()) return null; // unclosed statement -> let TikZJax handle
+          if (stmts.length === 0) return null;
+
+          const shapes = [];
+          const nodes = [];
+          let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+          const trackPt = (x, y) => {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          };
+
+          const rectRe = /^\\(fill|draw|filldraw)(?:\[([^\]]*)\])?\s*\(\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*\)\s*rectangle\s*\(\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*\)$/;
+          const lineRe = /^\\draw(?:\[([^\]]*)\])?\s*(\(\s*[-+]?\d*\.?\d+\s*,\s*[-+]?\d*\.?\d+\s*\)(?:\s*--\s*\(\s*[-+]?\d*\.?\d+\s*,\s*[-+]?\d*\.?\d+\s*\))+)$/;
+          const nodeHeadRe = /^\\node(?:\[([^\]]*)\])?\s*at\s*\(\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*\)\s*/;
+
+          for (const st of stmts) {
+            const rm = st.match(rectRe);
+            if (rm) {
+              const cmd = rm[1];
+              const opts = this.parseSimpleTikzOptions(rm[2] || '');
+              const x1 = parseFloat(rm[3]), y1 = parseFloat(rm[4]);
+              const x2 = parseFloat(rm[5]), y2 = parseFloat(rm[6]);
+              trackPt(x1, y1); trackPt(x2, y2);
+              shapes.push({ kind: 'rect', cmd, opts, x1, y1, x2, y2 });
+              continue;
+            }
+
+            const lm = st.match(lineRe);
+            if (lm) {
+              const opts = this.parseSimpleTikzOptions(lm[1] || '');
+              const pts = [];
+              const ptRe = /\(\s*([-+]?\d*\.?\d+)\s*,\s*([-+]?\d*\.?\d+)\s*\)/g;
+              let pm;
+              while ((pm = ptRe.exec(lm[2])) !== null) {
+                const px = parseFloat(pm[1]), py = parseFloat(pm[2]);
+                trackPt(px, py);
+                pts.push([px, py]);
+              }
+              if (pts.length < 2) return null;
+              shapes.push({ kind: 'polyline', opts, pts });
+              continue;
+            }
+
+            const nm = st.match(nodeHeadRe);
+            if (nm) {
+              const opts = this.parseSimpleTikzOptions(nm[1] || '');
+              const x = parseFloat(nm[2]), y = parseFloat(nm[3]);
+              const arg = this.extractBraces(st, nm[0].length);
+              if (!arg || st.slice(arg.end).trim().length > 0) return null;
+              trackPt(x, y);
+              nodes.push({ opts, x, y, text: arg.content.trim() });
+              continue;
+            }
+
+            // Any unrecognized command -> abort native fast renderer and fallback to TikZJax/API
+            return null;
+          }
+
+          if (!Number.isFinite(minX) || shapes.length === 0) return null;
+
+          // Map TikZ coordinates to crisp responsive layout
+          const dataW = Math.max(maxX - minX, 1);
+          const dataH = Math.max(maxY - minY, 0.6);
+          const pxPerUnit = Math.min(Math.max(58, 560 / dataW), 76);
+          const pad = 12;
+          const svgW = Math.round(dataW * pxPerUnit + pad * 2);
+          const svgH = Math.round(dataH * pxPerUnit + pad * 2);
+          const toX = (x) => pad + (x - minX) * pxPerUnit;
+          const toY = (y) => pad + (maxY - y) * pxPerUnit;
+
+          const arrId = 'stz_arr_' + Math.random().toString(36).slice(2, 7);
+          let hasArrows = false;
+          let svgParts = '';
+
+          for (const sh of shapes) {
+            if (sh.kind === 'rect') {
+              const rx = Math.min(toX(sh.x1), toX(sh.x2));
+              const ry = Math.min(toY(sh.y1), toY(sh.y2));
+              const rw = Math.abs(toX(sh.x2) - toX(sh.x1));
+              const rh = Math.abs(toY(sh.y2) - toY(sh.y1));
+              let fillCol = 'none', strokeCol = 'none';
+              if (sh.cmd === 'fill') {
+                fillCol = sh.opts.fill || sh.opts.color || '#eff6ff';
+              } else if (sh.cmd === 'draw') {
+                strokeCol = sh.opts.draw || sh.opts.color || '#0f172a';
+                if (sh.opts.fill) fillCol = sh.opts.fill;
+              } else {
+                fillCol = sh.opts.fill || sh.opts.color || '#eff6ff';
+                strokeCol = sh.opts.draw || sh.opts.color || '#0f172a';
+              }
+              const dash = sh.opts.dashed ? ' stroke-dasharray="5,4"' : (sh.opts.dotted ? ' stroke-dasharray="2,3"' : '');
+              svgParts += `<rect x="${rx.toFixed(1)}" y="${ry.toFixed(1)}" width="${rw.toFixed(1)}" height="${rh.toFixed(1)}" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${sh.opts.strokeWidth}"${dash} />`;
+            } else if (sh.kind === 'polyline') {
+              const strokeCol = sh.opts.draw || sh.opts.color || '#0f172a';
+              const dash = sh.opts.dashed ? ' stroke-dasharray="5,4"' : (sh.opts.dotted ? ' stroke-dasharray="2,3"' : '');
+              let markers = '';
+              if (sh.opts.arrowEnd) { hasArrows = true; markers += ` marker-end="url(#${arrId})"`; }
+              if (sh.opts.arrowStart) { hasArrows = true; markers += ` marker-start="url(#${arrId})"`; }
+              const ptsAttr = sh.pts.map(([x, y]) => `${toX(x).toFixed(1)},${toY(y).toFixed(1)}`).join(' ');
+              if (sh.opts.doubleLine) {
+                svgParts += `<polyline points="${ptsAttr}" fill="none" stroke="${strokeCol}" stroke-width="${(sh.opts.strokeWidth + 3.2).toFixed(1)}" />`;
+                svgParts += `<polyline points="${ptsAttr}" fill="none" stroke="#ffffff" stroke-width="1.8" />`;
+              } else {
+                svgParts += `<polyline points="${ptsAttr}" fill="none" stroke="${strokeCol}" stroke-width="${sh.opts.strokeWidth}"${dash}${markers} stroke-linecap="round" stroke-linejoin="round" />`;
+              }
+            }
+          }
+
+          const defsHtml = hasArrows ? `<defs><marker id="${arrId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M 0 1 L 10 5 L 0 9 z" fill="#0f172a"/></marker></defs>` : '';
+
+          const nodesHtml = nodes.map(nd => {
+            const leftPct = (toX(nd.x) / svgW) * 100;
+            const topPct = (toY(nd.y) / svgH) * 100;
+            const textColor = nd.opts.color || '#0f172a';
+            let tf = 'translate(-50%,-50%)';
+            if (nd.opts.pos === 'above') tf = 'translate(-50%,-115%)';
+            else if (nd.opts.pos === 'below') tf = 'translate(-50%,15%)';
+            else if (nd.opts.pos === 'left') tf = 'translate(-110%,-50%)';
+            else if (nd.opts.pos === 'right') tf = 'translate(10%,-50%)';
+            const bgStyle = nd.opts.fill ? `background:${nd.opts.fill};padding:0 3px;border-radius:4px;` : '';
+            const formatted = nd.text
+              .replace(/\\textbf\{([^{}]*)\}/g, '<strong>$1</strong>')
+              .replace(/\\textit\{([^{}]*)\}/g, '<em>$1</em>');
+            return `<div style="left:${leftPct.toFixed(2)}%;top:${topPct.toFixed(2)}%;transform:${tf};color:${textColor};${bgStyle}" class="absolute whitespace-nowrap text-sm font-medium leading-none select-none">${formatted}</div>`;
+          }).join('');
+
+          return `
+            <div class="my-3 overflow-x-auto">
+              <div class="relative mx-auto bg-white rounded-xl" style="width:${svgW}px;height:${svgH}px;max-width:100%;">
+                <svg viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}" class="w-full h-full block">
+                  ${defsHtml}
+                  ${svgParts}
+                </svg>
+                ${nodesHtml}
+              </div>
+            </div>
+          `;
+        } catch (err) {
+          console.warn('renderSimpleTikzTable fallback:', err);
+          return null;
+        }
+      },
+
+      isNativeInstant(rawCode) {
+        if (this.isTkzTab(rawCode)) return true;
+        return !!this.renderSimpleTikzTable(rawCode);
+      },
+
       buildPreamble(cfg = State.tikzApiConfig) {
         const libs = [];
         if (cfg.useTkzEuclide) libs.push('\\usepackage{tkz-euclide}');
@@ -1496,6 +1790,24 @@ $$d(O, (P)) = \\frac{|2\\cdot 0 + 0 - 2\\cdot 0 + 6|}{\\sqrt{2^2 + 1^2 + (-2)^2}
         if (cfg.usePgfplots) libs.push('\\usepackage{pgfplots}\\pgfplotsset{compat=1.18}');
         if (cfg.customPreamble && cfg.customPreamble.trim()) libs.push(cfg.customPreamble.trim());
         return libs.join('\n');
+      },
+
+      buildStandaloneTexDocument(rawCode, cfg = State.tikzApiConfig) {
+        const preamble = this.buildPreamble(cfg);
+        const colorDefs = [
+          '\\definecolor{mainblue}{HTML}{1D4ED8}',
+          '\\definecolor{subblue}{HTML}{EFF6FF}',
+          '\\definecolor{mainred}{HTML}{B91C1C}',
+          '\\definecolor{subred}{HTML}{FEF2F2}',
+          '\\definecolor{maingreen}{HTML}{15803D}',
+          '\\definecolor{subgreen}{HTML}{F0FDF4}',
+          '\\definecolor{mainorange}{HTML}{C2410C}',
+          '\\definecolor{suborange}{HTML}{FFF7ED}',
+          '\\definecolor{mainpurple}{HTML}{6D28D9}',
+          '\\definecolor{subpurple}{HTML}{F5F3FF}'
+        ].join('\n');
+        const extraPkgs = /\\tkzTab/.test(rawCode || '') ? '\\usepackage{tkz-tab}\n' : '';
+        return `\\documentclass[tikz,border=4pt]{standalone}\n\\usepackage[utf8]{vietnam}\n\\usepackage{amsmath,amssymb,xcolor}\n${extraPkgs}${colorDefs}\n${preamble}\n\\begin{document}\n${rawCode}\n\\end{document}\n`;
       },
 
       /**
@@ -1516,7 +1828,29 @@ $$d(O, (P)) = \\frac{|2\\cdot 0 + 0 - 2\\cdot 0 + 6|}{\\sqrt{2^2 + 1^2 + (-2)^2}
         code = code.replace(/>=\s*Stealth(?:\[[^\]]*\])?/g, '>=stealth');
         code = code.replace(/>=\s*Latex(?:\[[^\]]*\])?/g, '>=latex');
 
-        // Convert common LaTeX-only math macros to plain-TeX-compatible equivalents
+        // Clean TikZ option blocks [...]: replace custom colors & strip LaTeX-only font commands
+        const colorMap = this.CUSTOM_TIKZ_COLORS;
+        const customColorNames = Object.keys(colorMap).join('|');
+        const customColorRe = new RegExp(`\\b(${customColorNames})\\b`, 'gi');
+        code = code.replace(/\[([^\]]*)\]/g, (_, inner) => {
+          let opt = inner;
+          // Remove font=\footnotesize / font=\small\bfseries etc. (undefined in plain TeX TikZJax!)
+          opt = opt.replace(/\bfont\s*=\s*(?:\{[^}]*\}|[^,\]]+)/gi, '');
+          // Map custom theme color names (mainblue, subblue, ...) to core TikZ colors
+          opt = opt.replace(customColorRe, (m) => {
+            const entry = colorMap[m.toLowerCase()];
+            return entry ? entry.tikz : m;
+          });
+          // Clean up stray commas
+          opt = opt.split(',').map(x => x.trim()).filter(Boolean).join(', ');
+          return opt ? `[${opt}]` : '';
+        });
+
+        // Convert LaTeX-only font & math macros to plain-TeX-compatible equivalents
+        code = code.replace(/\\textbf\{([^{}]*)\}/g, '{\\bf $1}');
+        code = code.replace(/\\textit\{([^{}]*)\}/g, '{\\it $1}');
+        code = code.replace(/\\emph\{([^{}]*)\}/g, '{\\it $1}');
+        code = code.replace(/\\(?:tiny|scriptsize|footnotesize|small|normalsize|large|Large|LARGE|huge|Huge|bfseries|itshape|sffamily|rmfamily|ttfamily|mdseries|upshape|normalfont|selectfont)\b/g, '');
         code = code.replace(/\\(?:dfrac|tfrac)\b/g, '\\frac');
         code = code.replace(/\\geqslant\b/g, '\\ge');
         code = code.replace(/\\leqslant\b/g, '\\le');
@@ -1756,6 +2090,10 @@ ${sClose}
           const tabHtml = this.renderTkzTab(rawCode);
           if (tabHtml) return tabHtml;
         }
+
+        // TIER 1.5: Instant native SVG+MathJax renderer for pure coordinate tables/sign charts
+        const simpleTableHtml = this.renderSimpleTikzTable(rawCode);
+        if (simpleTableHtml) return simpleTableHtml;
 
         // TIER 2: Precompiled static SVG or Image -> ALWAYS run through SvgSanitizer.renderToSafeHtml!
         const tikzMap = renderOpts.tikzSvgs || {};
@@ -2017,6 +2355,7 @@ ${sClose}
 
       async compileAuto(rawTikzCode, cfg = State.tikzApiConfig, onProgress = null) {
         if (this.isTkzTab(rawTikzCode)) return { type: 'tkztab', content: '', source: 'tkztab' };
+        if (this.renderSimpleTikzTable(rawTikzCode)) return { type: 'tkztab', content: '', source: 'native' };
         const engine = cfg.engine || 'smart';
         const timeoutMs = (Number(cfg.tikzJaxTimeoutSec) || 60) * 1000;
         const allowStripVi = cfg.autoStripVietnameseForTikzJax !== false;
@@ -2361,7 +2700,7 @@ ${sClose}
           const hash = computeTikzHash(code);
           if (!seen.has(hash)) {
             seen.add(hash);
-            blocks.push({ hash, code, isTkzTab: TikzEngine.isTkzTab(code) });
+            blocks.push({ hash, code, isTkzTab: TikzEngine.isNativeInstant(code), isPureTkzTab: TikzEngine.isTkzTab(code) });
           }
         }
         return blocks;
@@ -3833,15 +4172,40 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
     };
 
     window.downloadStandaloneTikzTex = function (hash, rawCode) {
-      const preamble = TikzEngine.buildPreamble(State.tikzApiConfig);
-      const tex = `\\documentclass[tikz,border=4pt]{standalone}\n\\usepackage[utf8]{vietnam}\n\\usepackage{amsmath,amssymb}\n${preamble}\n\\begin{document}\n${rawCode}\n\\end{document}\n`;
+      const tex = TikzEngine.buildStandaloneTexDocument(rawCode, State.tikzApiConfig);
       const blob = new Blob([tex], { type: 'text/plain;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = `${hash}.tex`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-      showToast(`Đã tải file ${hash}.tex.`, 'info');
+      showToast(`Đã tải file ${hash}.tex (đã khai báo sẵn mainblue/subblue).`, 'info');
+    };
+
+    window.openTikzInOverleaf = function (hash, rawCode) {
+      const tex = TikzEngine.buildStandaloneTexDocument(rawCode, State.tikzApiConfig);
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = 'https://www.overleaf.com/docs';
+      form.target = '_blank';
+      form.style.display = 'none';
+
+      const snipInput = document.createElement('input');
+      snipInput.type = 'hidden';
+      snipInput.name = 'snip';
+      snipInput.value = tex;
+      form.appendChild(snipInput);
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'hidden';
+      nameInput.name = 'snip_name';
+      nameInput.value = `${hash}.tex`;
+      form.appendChild(nameInput);
+
+      document.body.appendChild(form);
+      form.submit();
+      form.remove();
+      showToast('Đang mở hình TikZ trực tiếp trên Overleaf trong tab mới! Biên dịch xong thầy chụp ảnh rồi bấm Ctrl+V dán vào khung bên dưới.', 'success');
     };
 
     window.removeTikzStatic = function (hash, scope = 'exam') {
@@ -5293,7 +5657,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
             const errMsg = State.tikzErrors[b.hash];
             const isPasteActive = State.activePasteTargetHash === b.hash && State.activePasteScope === scope;
             const badge = b.isTkzTab
-              ? '<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">⚡ Bảng biến thiên nội bộ (0ms)</span>'
+              ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">⚡ ${b.isPureTkzTab ? 'Bảng biến thiên nội bộ' : 'Bảng/Sơ đồ TikZ nội bộ'} (0ms)</span>`
               : (isSaved
                 ? `<span data-tikz-badge="${b.hash}" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">✓ Đã lưu SVG an toàn (${escapeHtml(tikzSvgsMap[b.hash].source)})</span>`
                 : `<span data-tikz-badge="${b.hash}" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">⏳ Chưa đóng gói</span>`);
@@ -5314,6 +5678,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
                         <input type="file" accept="image/*,.svg" class="hidden" onchange="uploadTikzImageFile('${b.hash}', this.files[0], '${scope}')" />
                       </label>
                       <button type="button" onclick="openPasteSvgModal('${b.hash}', '${scope}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Dán mã &lt;svg&gt;</button>
+                      <button type="button" onclick="openTikzInOverleaf('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold">Mở Overleaf</button>
                       <button type="button" onclick="downloadStandaloneTikzTex('${b.hash}', decodeURIComponent('${encodedCode}'))" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold">Tải .tex</button>
                       ${isSaved ? `<button type="button" onclick="removeTikzStatic('${b.hash}', '${scope}')" class="px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-bold">Xóa SVG</button>` : ''}
                     </div>
@@ -5360,7 +5725,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
                 <h2 class="text-lg font-extrabold flex items-center gap-2 flex-wrap">
-                  <span>Xuất bản lên GitHub Pages</span><span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 font-mono text-[11px]">v7.6</span>
+                  <span>Xuất bản lên GitHub Pages</span><span class="px-2 py-0.5 rounded-md bg-white/10 text-slate-200 font-mono text-[11px]">v7.7</span>
                   ${isGitHubConfigured()
                     ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-semibold">✓ Kết nối: ${escapeHtml(State.githubConfig.owner)}/${escapeHtml(State.githubConfig.repo)} ${State.githubConfig.autoPushOnSave ? '• Tự động đẩy: BẬT' : ''}</span>`
                     : `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold">Chưa cấu hình đẩy GitHub tự động</span>`
@@ -6697,7 +7062,7 @@ Dựa vào bảng biến thiên, giá trị cực đại của hàm số là $y_
       return `
         <footer class="no-print mt-auto py-5 border-t border-slate-200 bg-white/80 text-center text-xs text-slate-500">
           <div class="max-w-7xl mx-auto px-4">
-            ${escapeHtml(State.config.siteTitle)} • Hệ thống ôn luyện Toán THPT chuẩn cấu trúc 2025 • <span class="font-mono text-[11px] text-slate-400">v7.6</span>
+            ${escapeHtml(State.config.siteTitle)} • Hệ thống ôn luyện Toán THPT chuẩn cấu trúc 2025 • <span class="font-mono text-[11px] text-slate-400">v7.7</span>
           </div>
         </footer>
       `;
